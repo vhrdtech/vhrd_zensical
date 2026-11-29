@@ -1,12 +1,12 @@
-//! The files a book serves beside its pages: the cards' stylesheet and script, the code colours, and the review
-//! marks' stylesheet and script.
+//! The files a book serves beside its pages: the cards' stylesheet and script, the code colours, the review marks'
+//! stylesheet and script, and the figures' stylesheet.
 //!
 //! `vz` writes them into the book's docs folder at every build; they never belong in git. The book registers
 //! them in `zensical.toml`:
 //!
 //! ```toml
 //! [project]
-//! extra_css = ["stylesheets/vz-refs.css", "stylesheets/vz-code.css", "stylesheets/vz-review.css"]
+//! extra_css = ["stylesheets/vz-refs.css", "stylesheets/vz-code.css", "stylesheets/vz-review.css", "stylesheets/vz-figures.css"]
 //! extra_javascript = ["javascripts/vz-refs.js", "javascripts/vz-review.js"]
 //! ```
 //!
@@ -59,8 +59,22 @@ pub const REVIEW_SCRIPT: Asset = Asset {
     text: include_str!("../assets/vz-review.js"),
 };
 
+/// The figures' classes and their light and dark tokens: inlined SVGs that carry classes, never colours or fonts
+pub const FIGURES_CSS: Asset = Asset {
+    path: "stylesheets/vz-figures.css",
+    what: "the figures' stylesheet",
+    text: include_str!("../assets/vz-figures.css"),
+};
+
 /// Every asset, in the order a report lists them
-pub const ALL: [Asset; 5] = [CARD_CSS, CARD_SCRIPT, CODE_CSS, REVIEW_CSS, REVIEW_SCRIPT];
+pub const ALL: [Asset; 6] = [
+    CARD_CSS,
+    CARD_SCRIPT,
+    CODE_CSS,
+    REVIEW_CSS,
+    REVIEW_SCRIPT,
+    FIGURES_CSS,
+];
 
 #[cfg(test)]
 mod tests {
@@ -142,6 +156,56 @@ mod tests {
                 REVIEW_CSS.text.contains(rule),
                 "the stylesheet lacks {rule}"
             );
+        }
+    }
+
+    #[test]
+    fn the_figures_stylesheet_styles_both_schemes_and_every_class() {
+        let css = FIGURES_CSS.text;
+        for rule in [
+            "[data-md-color-scheme=\"default\"]",
+            "[data-md-color-scheme=\"slate\"]",
+            "--vz-fig-accent-light",
+            "--vz-fig-accent-dark",
+            "figure.vz-figure figcaption",
+        ] {
+            assert!(css.contains(rule), "the stylesheet lacks {rule}");
+        }
+        for class in [
+            "small",
+            "strong",
+            "mono",
+            "soft",
+            "line",
+            "thin",
+            "dash",
+            "accent-line",
+            "head",
+            "faint",
+            "hatch",
+            "hollow",
+            "ink",
+        ] {
+            assert!(
+                css.contains(&format!(".{class}")),
+                "the stylesheet lacks .{class}"
+            );
+        }
+        for colour in ["ink", "blue", "green", "purple", "amber", "teal", "accent"] {
+            assert!(
+                css.contains(&format!(".tint-{colour} ")),
+                "the stylesheet lacks .tint-{colour}"
+            );
+            if colour != "ink" {
+                assert!(
+                    css.contains(&format!("text.{colour} ")),
+                    "the stylesheet lacks text.{colour}"
+                );
+                assert!(
+                    css.contains(&format!("path.{colour} ")),
+                    "the stylesheet lacks path.{colour}"
+                );
+            }
         }
     }
 
