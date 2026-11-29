@@ -48,6 +48,7 @@ commit = "0123456789abcdef0123456789abcdef01234567"   # full hash checked out at
 crates = ["ww_logic_analyzer"]                        # library names; empty or left out: every library
 on_crates_io = ["ww_logic_analyzer"]                  # package names: their cards link to docs.rs
 pages = ["std_library/ww_logic_analyzer.md"]          # the copies, relative to the docs folder
+pinned = false                                        # true: the book pins commit (a Cargo.lock entry); default false
 ```
 
 - `vz refs` (and `vz prep`) indexes each source's workspace at its commit, beside the book's own, into the one code index.
@@ -77,7 +78,7 @@ It fails:
 - a top-level section that is neither a part nor a shelf in `outside`, or a part after a shelf;
 - a page without `level:` in its front matter, a page listed twice, a page not in the docs folder;
 - a `rust` fence that is not an include of a compiled source (`--8<-- "path:section"`), beyond the page's waived count; a Nomicon page may also show a sketch, marked `title="sketch: ..."`;
-- a waived count higher than the page's bare fences, so counts only go down; a copied page (one the sources file lists) may hold fewer;
+- a waived count higher than the page's bare fences, so counts only go down; a page copied from a source the book does not pin (`pinned = false`) may hold fewer;
 - a file under `<docs>/generated/` that no page includes.
 
 Pages are read from the docs folder: a book that copies pages assembles them before `vz check`. The format's reference: `vz_core::frame`.

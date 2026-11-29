@@ -17,6 +17,7 @@
 //! crates = ["ww_logic_analyzer"]                        # library names; empty or left out: every library
 //! on_crates_io = ["ww_logic_analyzer"]                  # package names published on crates.io: docs.rs links
 //! pages = ["std_library/ww_logic_analyzer.md"]          # the copies, relative to the docs folder
+//! pinned = false                                        # true: the book pins `commit` (a Cargo.lock entry)
 //! ```
 //!
 //! `root` is absolute or relative to the project root. A page is a relative path with `/` separators and no `.` or
@@ -52,6 +53,10 @@ pub struct Source {
     pub on_crates_io: Vec<String>,
     /// The pages copied from it, relative to the docs folder
     pub pages: Vec<String>,
+    /// Whether the book pins [`Source::commit`] (a `Cargo.lock` entry), so its pages change only when the book
+    /// moves the pin; `false`: the book takes a branch's latest commit, and a page may change under its feet
+    #[serde(default)]
+    pub pinned: bool,
 }
 
 #[derive(Deserialize)]

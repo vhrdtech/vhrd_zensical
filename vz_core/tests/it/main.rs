@@ -110,7 +110,10 @@ fn the_sources_fixture_reads() {
     assert_eq!(la.crates, ["ww_logic_analyzer"]);
     assert_eq!(la.on_crates_io, ["ww_logic_analyzer"]);
     assert_eq!(la.root, "../ww_stdlib");
-    assert_eq!(s.source_of("serdes/index.md").unwrap().crates.len(), 0);
+    assert!(!la.pinned);
+    let serdes = s.source_of("serdes/index.md").unwrap();
+    assert_eq!(serdes.crates.len(), 0);
+    assert!(serdes.pinned);
     assert!(s.source_of("index.md").is_none());
 }
 

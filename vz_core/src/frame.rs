@@ -19,7 +19,8 @@
 //! - a page without a valid `level:` in its front matter, a page the nav lists twice, a page that is not there;
 //! - a bare `rust` fence beyond the page's waived count: outside Nomicon every `rust` fence is an include of a
 //!   marked section of a compiled source (`--8<-- "path:section"`); a Nomicon page may also show a sketch, marked
-//!   `title="sketch: ..."`. A waived count higher than the page's fences fails too, so the count only goes down;
+//!   `title="sketch: ..."`. A waived count higher than the page's fences fails too, so the count only goes down,
+//!   except on a page copied from a repository the book does not pin;
 //! - a file under the docs folder's [`GENERATED_DIR`] that no page includes: stale generated output.
 //!
 //! Types, parsers and the check over texts the caller reads; no I/O.
@@ -425,9 +426,9 @@ pub fn includes(text: &str) -> impl Iterator<Item = &str> {
 pub struct Page {
     /// Its text
     pub text: String,
-    /// Whether it is copied from another repository, which the book takes at a commit it does not pin: its fence
-    /// count may drop under the book's feet, so a count lower than waived is no failure there
-    pub copied: bool,
+    /// Whether it is copied from another repository the book takes at a commit it does not pin: its fence count
+    /// may drop under the book's feet, so a count lower than waived is no failure there
+    pub unpinned: bool,
 }
 
 /// One thing wrong with a book's frame
@@ -757,7 +758,7 @@ fn fences(checks: &Checks, page: &str, level: Level, found: &Page) -> Option<Pro
             lines,
             allowed,
         })
-    } else if lines.len() < allowed && !found.copied {
+    } else if lines.len() < allowed && !found.unpinned {
         Some(Problem::WaivedTooMany {
             page: page.to_owned(),
             count: lines.len(),
@@ -795,7 +796,7 @@ level = "advanced"
         nav: &str,
         checks: &str,
         pages: &[(&str, String)],
-        copied: &[&str],
+        unpinned: &[&str],
         generated: &[&str],
     ) -> Vec<String> {
         let checks = Checks::parse(checks).unwrap();
@@ -813,7 +814,7 @@ level = "advanced"
         let read = |p: &str| {
             Ok(all.get(p).map(|text| Page {
                 text: text.clone(),
-                copied: copied.contains(&p),
+                unpinned: unpinned.contains(&p),
             }))
         };
         check(&checks, &nav, read, &generated)
@@ -925,7 +926,7 @@ level = "advanced"
     }
 
     #[test]
-    fn a_copied_page_may_hold_fewer_fences_than_waived() {
+    fn an_unpinned_copy_may_hold_fewer_fences_than_waived() {
         let nav = r#"[{ "Basic" = ["a.md", "c.md"] }, { "Advanced" = ["b.md"] }]"#;
         let checks = format!("{CHECKS}\n[bare_fences]\n\"c.md\" = 2\n");
         let pages = [("c.md", page("basic", "```rust\nfn c() {}\n```\n"))];

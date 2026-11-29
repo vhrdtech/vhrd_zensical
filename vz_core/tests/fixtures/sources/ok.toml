@@ -16,3 +16,4 @@ root = "/checkouts/shrink_wrap"
 repository = "https://github.com/vhrdtech/shrink_wrap"
 commit = "fedcba9876543210fedcba9876543210fedcba98"
 pages = ["serdes/index.md"]
+pinned = true

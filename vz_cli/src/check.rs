@@ -1,7 +1,8 @@
 //! `vz check`: the book's frame against its `book_checks.toml` ([`vz_core::frame`]): the nav in level order, a
 //! level on every page, no page twice, no bare `rust` fence beyond the waived counts, no stale generated output.
 //! Pages are read from the docs folder, so a book that copies pages from other repositories assembles them first;
-//! a page its sources file lists is a copy.
+//! a page its sources file lists is a copy, and one of a source the book does not pin (`pinned = false`) may hold
+//! fewer bare fences than waived.
 
 use crate::book::{self, Book};
 use crate::registry::Registered;
@@ -154,7 +155,9 @@ fn read_page(book: &Book, sources: Option<&Sources>, page: &str) -> Result<Optio
     match vz_refs::read::text(&book.docs(page), vz_core::FILE_BYTES_MAX as u64) {
         Ok(text) => Ok(Some(Page {
             text,
-            copied: sources.is_some_and(|s| s.source_of(page).is_some()),
+            unpinned: sources
+                .and_then(|s| s.source_of(page))
+                .is_some_and(|source| !source.pinned),
         })),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
@@ -263,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn a_page_the_sources_file_lists_is_a_copy() {
+    fn only_a_copy_of_an_unpinned_source_may_hold_fewer_fences_than_waived() {
         let dir = book("copied", r#"[{ "Basic" = ["lib/a.md"] }]"#, None);
         let zensical = std::fs::read_to_string(dir.join("zensical.toml")).unwrap();
         std::fs::write(
@@ -285,6 +288,17 @@ mod tests {
         let (checked, problems) = check(&dir).unwrap();
         assert_eq!(problems, []);
         assert_eq!(checked.what, "1 pages in 1 parts and 0 shelves");
+        let sources = std::fs::read_to_string(dir.join("sources.toml")).unwrap();
+        std::fs::write(
+            dir.join("sources.toml"),
+            format!("{sources}pinned = true\n"),
+        )
+        .unwrap();
+        let (_, problems) = check(&dir).unwrap();
+        assert_eq!(
+            problems.iter().map(Problem::to_string).collect::<Vec<_>>(),
+            ["lib/a.md: 1 bare `rust` fences, 3 waived: lower its count in book_checks.toml to 1"]
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
