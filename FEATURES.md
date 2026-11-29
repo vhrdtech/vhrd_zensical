@@ -26,6 +26,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 ## FRAME - book frame
 
 - ✅ `FRAME-1` frame-check: `vz check` checks the nav against `book_checks.toml`: ramp parts in level order, a level on every page, no page twice, bare `rust` fences within waived counts that only go down, no generated file left unincluded. Successor of wire_weaver's `ww-book check`.
+- ✅ `FRAME-2` figure-check: `vz-figures.css` gives inlined SVG figures classes with light and dark tokens; `vz check` fails a figure a page shows as an image, with a literal colour or font, or inlined without a label, unless `[figure_waivers]` names it (a list that only shrinks); `logos` are exempt.
 
 ## REVIEW - proofread display
 

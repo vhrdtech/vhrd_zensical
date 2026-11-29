@@ -1,5 +1,6 @@
 //! `vz check`: the book's frame against its `book_checks.toml` ([`vz_core::frame`]): the nav in level order, a
-//! level on every page, no page twice, no bare `rust` fence beyond the waived counts, no stale generated output.
+//! level on every page, no page twice, no bare `rust` fence beyond the waived counts, no stale generated output,
+//! figures that follow the page's scheme (inlined, classes only, labelled) unless waived.
 //! Pages are read from the docs folder, so a book that copies pages from other repositories assembles them first;
 //! a page its sources file lists is a copy, and one of a source the book does not pin (`pinned = false`) may hold
 //! fewer bare fences than waived.
@@ -12,7 +13,7 @@ use std::error::Error;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use vc_ui::{Exit, Paint};
-use vz_core::frame::{self, Checks, ChecksError, Nav, NavError, Page, Problem};
+use vz_core::frame::{self, Checks, ChecksError, Files, Nav, NavError, Page, Problem};
 use vz_core::sources::{Sources, SourcesError};
 use vz_refs::read::FileError;
 
@@ -29,7 +30,7 @@ struct Args {
 pub(crate) fn command() -> Command {
     <Args as clap::Args>::augment_args(
         Command::new("check")
-            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files")
+            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files, figures")
             .display_order(45),
     )
     .after_help("Examples:\n  vz check\n  vz check --root ../book")
@@ -124,8 +125,12 @@ fn check(root: &Path) -> Result<(Written, Vec<Problem>), CheckError> {
     let nav = Nav::from_toml(&book.nav).map_err(CheckError::Nav)?;
     let sources = sources(root, &book)?;
     let generated = generated(&book)?;
-    let read = |page: &str| read_page(&book, sources.as_ref(), page);
-    let problems = frame::check(&checks, &nav, read, &generated);
+    let mut files = BookFiles {
+        docs: docs_folder(&book).to_owned(),
+        book: &book,
+        sources: sources.as_ref(),
+    };
+    let problems = frame::check(&checks, &nav, &mut files, &generated);
     let checked = Written {
         did: Did::Checked,
         path,
@@ -150,25 +155,52 @@ fn sources(root: &Path, book: &Book) -> Result<Option<Sources>, CheckError> {
         .map_err(CheckError::Sources)
 }
 
-/// A page of the nav from the docs folder: `Ok(None)` when it is not there
-fn read_page(book: &Book, sources: Option<&Sources>, page: &str) -> Result<Option<Page>, String> {
-    match vz_refs::read::text(&book.docs(page), vz_core::FILE_BYTES_MAX as u64) {
-        Ok(text) => Ok(Some(Page {
+/// The book's pages and figures, read from the disk
+struct BookFiles<'a> {
+    /// The docs folder from the project root
+    docs: String,
+    book: &'a Book,
+    sources: Option<&'a Sources>,
+}
+
+impl Files for BookFiles<'_> {
+    fn docs(&self) -> &str {
+        &self.docs
+    }
+
+    fn page(&mut self, page: &str) -> Result<Option<Page>, String> {
+        Ok(read_text(&self.book.docs(page))?.map(|text| Page {
             text,
-            unpinned: sources
+            unpinned: self
+                .sources
                 .and_then(|s| s.source_of(page))
                 .is_some_and(|source| !source.pinned),
-        })),
+        }))
+    }
+
+    fn figure(&mut self, path: &str) -> Result<Option<String>, String> {
+        read_text(&self.book.root.join(path))
+    }
+}
+
+/// A page's or figure's text: `Ok(None)` when it is not there
+fn read_text(path: &Path) -> Result<Option<String>, String> {
+    match vz_refs::read::text(path, vz_core::FILE_BYTES_MAX as u64) {
+        Ok(text) => Ok(Some(text)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
     }
 }
 
+/// The docs folder as pages name files from the project root: `docs`, without `./` or a trailing `/`
+fn docs_folder(book: &Book) -> &str {
+    book.docs_dir.trim_start_matches("./").trim_end_matches('/')
+}
+
 /// The files under the docs folder's generated folder, as a page includes them: from the project root, `/`
 /// separators, sorted; none when there is no such folder
 fn generated(book: &Book) -> Result<Vec<String>, CheckError> {
-    let docs = book.docs_dir.trim_start_matches("./").trim_end_matches('/');
-    let top = format!("{docs}/{}", frame::GENERATED_DIR);
+    let top = format!("{}/{}", docs_folder(book), frame::GENERATED_DIR);
     let mut files = Vec::new();
     let mut dirs = vec![top];
     while let Some(dir) = dirs.pop() {
@@ -298,6 +330,46 @@ mod tests {
         assert_eq!(
             problems.iter().map(Problem::to_string).collect::<Vec<_>>(),
             ["lib/a.md: 1 bare `rust` fences, 3 waived: lower its count in book_checks.toml to 1"]
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn figures_are_read_from_the_root_and_an_image_fails() {
+        let dir = book(
+            "figures",
+            r#"[{ "Basic" = ["a.md", "sub/b.md"] }]"#,
+            Some("./pages/"),
+        );
+        page(&dir, "pages", "a.md", "--8<-- \"pages/figures/ok.svg\"\n");
+        page(
+            &dir,
+            "pages",
+            "sub/b.md",
+            "![Old](../assets/old.svg) ![Logo](/assets/logo.svg)\n",
+        );
+        std::fs::create_dir_all(dir.join("pages/figures")).unwrap();
+        std::fs::create_dir_all(dir.join("pages/assets")).unwrap();
+        let ok = "<svg class=\"vz-svg\" aria-label=\"A box\"><rect class=\"tint-blue\"/></svg>";
+        std::fs::write(dir.join("pages/figures/ok.svg"), ok).unwrap();
+        let old = "<svg><rect class=\"tint-blue\"/></svg>";
+        std::fs::write(dir.join("pages/assets/old.svg"), old).unwrap();
+        std::fs::write(
+            dir.join("pages/assets/logo.svg"),
+            "<svg><rect fill=\"red\"/></svg>",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join(frame::FILE),
+            "outside = []\nlogos = [\"pages/assets/logo.svg\"]\n[[part]]\ntitle = \"Basic\"\nlevel = \"basic\"\n",
+        )
+        .unwrap();
+        let (_, problems) = check(&dir).unwrap();
+        assert_eq!(
+            problems.iter().map(Problem::to_string).collect::<Vec<_>>(),
+            [
+                "pages/assets/old.svg (on sub/b.md): shown as an image; inline it with `--8<--` in a `<figure>`"
+            ]
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }

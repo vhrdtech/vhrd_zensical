@@ -1,4 +1,5 @@
 outside = ["Reference", "Articles"]
+logos = ["docs/assets/logo.svg", "docs/assets/logo-dark.svg"]
 
 [[part]]
 title = "Introduction"
@@ -19,3 +20,6 @@ level = "nomicon"
 [bare_fences]
 "guide/old.md" = 3
 "internals/layout.md" = 1
+
+[figure_waivers]
+"docs/assets/old_flow.svg" = "redrawn in the classes of vz-figures.css by task 12"

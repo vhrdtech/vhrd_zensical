@@ -68,8 +68,13 @@ outside = ["Reference", "Articles"]  # top-level nav sections after the ramp; th
 title = "Basic"                      # a top-level nav section
 level = "basic"                      # the level of every page in it: basic, advanced or nomicon
 
+logos = ["docs/assets/logo.svg"]     # SVGs pages show as drawn (logos, icons), from the project root
+
 [bare_fences]                        # pages still holding bare `rust` fences, under the docs folder
 "guide/old.md" = 3                   # how many it may hold; the count may only go down
+
+[figure_waivers]                     # figures still drawn the old way, from the project root
+"docs/assets/old.svg" = "redrawn by task 12"  # why; a figure that passes drops its line
 ```
 
 It fails:
@@ -79,9 +84,38 @@ It fails:
 - a page without `level:` in its front matter, a page listed twice, a page not in the docs folder;
 - a `rust` fence that is not an include of a compiled source (`--8<-- "path:section"`), beyond the page's waived count; a Nomicon page may also show a sketch, marked `title="sketch: ..."`;
 - a waived count higher than the page's bare fences, so counts only go down; a page copied from a source the book does not pin (`pinned = false`) may hold fewer;
-- a file under `<docs>/generated/` that no page includes.
+- a file under `<docs>/generated/` that no page includes;
+- a figure that does not follow the page's scheme (below), unless waived; a waived figure that passes, or that no page shows, fails too, so the list only shrinks. A figure only pages copied from an unpinned source show may pass while waived.
 
 Pages are read from the docs folder: a book that copies pages assembles them before `vz check`. The format's reference: `vz_core::frame`.
+
+### Figures
+
+A figure is an SVG a page shows. It follows the page's light or dark scheme and font when it is inlined and its elements carry classes, never colours or fonts:
+
+```html
+<figure class="vz-figure" markdown="0">
+--8<-- "docs/figures/call_path.svg"
+<figcaption>What the reader should take from it.</figcaption>
+</figure>
+```
+
+```xml
+<svg class="vz-svg" viewBox="0 0 680 200" width="680" height="200" role="img" aria-label="What it shows, in one sentence" xmlns="http://www.w3.org/2000/svg">
+  <rect x="20.5" y="20" width="180" height="60" rx="4" class="tint-blue"/>
+  <text x="110" y="54" text-anchor="middle" class="strong">the host</text>
+  <path d="M202 50 H250" class="line"/>
+</svg>
+```
+
+- `vz-figures.css` (`vz prep` and `vz assets` write it; the book lists it in `extra_css`) gives the classes their colours, one set for light and one for dark, and the page's fonts: text `small`, `strong`, `mono`, `soft`; lines `line`, `thin`, `dash`, `accent-line`, with `head` for arrowheads; fills `faint`, `hatch`, `hollow`, `ink`; the colours `blue`, `green`, `purple`, `amber`, `teal`, `accent` as fills, strokes (`path.blue`) and text, and `tint-<colour>` behind text.
+- The accent follows the theme's accent colour. A book sets its own in its stylesheet: `:root { --vz-fig-accent-light: #c8141c; --vz-fig-accent-dark: #f24c44; }`.
+- `vz check` fails, for every SVG a page shows by an include (`--8<--`), a Markdown image or an `<img>`, other than the `logos`:
+  - an SVG shown as an image instead of inlined;
+  - a literal colour: a `fill`, `stroke`, `stop-color` (or another colour property) other than `none`, `currentColor`, `inherit`, `url(...)` or `var(...)`, as an attribute, in a `style` attribute or in a `<style>` element;
+  - a font: a `font-family` attribute, or `font-family` or `font` in a style;
+  - an inlined SVG without an `aria-label` on its `<svg>`, or a `<title>` and a `<desc>` inside it.
+- A golden test that draws a figure writes the same classes; the kit's check reads its output like any other figure.
 
 ## Proofread display
 

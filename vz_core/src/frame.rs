@@ -8,8 +8,13 @@
 //! title = "Basic"                      # a top-level nav section
 //! level = "basic"                      # the level of every page in it: basic, advanced or nomicon
 //!
+//! logos = ["docs/assets/logo.svg"]    # SVGs pages show as drawn (logos, icons), from the project root
+//!
 //! [bare_fences]                        # pages still holding bare `rust` fences, under the docs folder
 //! "guide/old.md" = 3                   # how many it may hold; the count may only go down
+//!
+//! [figure_waivers]                     # figures still drawn the old way, from the project root
+//! "docs/assets/old.svg" = "redrawn by task 12"  # why; a figure that passes drops its line
 //! ```
 //!
 //! [`check`] reads the nav in click order (next, next) and fails:
@@ -21,11 +26,16 @@
 //!   marked section of a compiled source (`--8<-- "path:section"`); a Nomicon page may also show a sketch, marked
 //!   `title="sketch: ..."`. A waived count higher than the page's fences fails too, so the count only goes down,
 //!   except on a page copied from a repository the book does not pin;
-//! - a file under the docs folder's [`GENERATED_DIR`] that no page includes: stale generated output.
+//! - a file under the docs folder's [`GENERATED_DIR`] that no page includes: stale generated output;
+//! - a figure, an SVG a page shows (see [`crate::figures`]) other than a logo, that is shown as an image instead of
+//!   inlined, has a literal colour or a font, or is inlined without an `aria-label` or a `<title>` and `<desc>`;
+//!   a figure the book waives may, until it passes: then its waiver fails, except when only pages copied from a
+//!   repository the book does not pin show it. A waiver of a figure no page shows fails too.
 //!
 //! Types, parsers and the check over texts the caller reads; no I/O.
 
 use crate::FILE_BYTES_MAX;
+use crate::figures::{self, Drawing, Shown};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -106,6 +116,12 @@ pub struct Checks {
     /// Pages still holding bare `rust` fences, under the docs folder, with how many each may hold
     #[serde(default)]
     pub bare_fences: BTreeMap<String, usize>,
+    /// SVGs pages show as drawn, from the project root: logos and icons, which no figure rule applies to
+    #[serde(default)]
+    pub logos: Vec<String>,
+    /// Figures still drawn the old way, from the project root, each with why it is waived
+    #[serde(default)]
+    pub figure_waivers: BTreeMap<String, String>,
 }
 
 /// Why a text is no frame file
@@ -431,6 +447,162 @@ pub struct Page {
     pub unpinned: bool,
 }
 
+/// The files [`check`] reads, through the caller
+pub trait Files {
+    /// The docs folder from the project root, `/` separators: `docs`
+    fn docs(&self) -> &str;
+
+    /// A page of the nav, by its path under the docs folder
+    ///
+    /// # Errors
+    ///
+    /// Why the page is there but does not read; `Ok(None)`: no such page.
+    fn page(&mut self, page: &str) -> Result<Option<Page>, String>;
+
+    /// The text of a figure, by its path from the project root
+    ///
+    /// # Errors
+    ///
+    /// Why the file is there but does not read; `Ok(None)`: no such file.
+    fn figure(&mut self, path: &str) -> Result<Option<String>, String>;
+}
+
+/// What keeps a figure from following the page
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Faults {
+    /// A page shows it as an image, not inlined
+    pub image: bool,
+    /// Its colours, fonts and label
+    pub drawing: Drawing,
+}
+
+impl Faults {
+    /// Whether nothing is wrong
+    fn is_empty(&self) -> bool {
+        !self.image
+            && self.drawing.colours.is_empty()
+            && self.drawing.fonts.is_empty()
+            && self.drawing.labelled
+    }
+}
+
+/// Literal colours a problem names at most; the rest are counted
+const COLOURS_NAMED_MAX: usize = 3;
+
+/// Lines with a font a problem names at most; the rest are counted
+const LINES_NAMED_MAX: usize = 5;
+
+impl fmt::Display for Faults {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut parts = Vec::new();
+        if self.image {
+            parts.push("shown as an image; inline it with `--8<--` in a `<figure>`".to_owned());
+        }
+        let colours = &self.drawing.colours;
+        if !colours.is_empty() {
+            let named: Vec<String> = colours
+                .iter()
+                .take(COLOURS_NAMED_MAX)
+                .map(|c| format!("line {} {}: {}", c.line, c.property, c.value))
+                .collect();
+            let more = colours.len().saturating_sub(COLOURS_NAMED_MAX);
+            let more = if more > 0 {
+                format!(" and {more} more")
+            } else {
+                String::new()
+            };
+            parts.push(format!(
+                "{} literal colours ({}{more}); use the classes of vz-figures.css",
+                colours.len(),
+                named.join(", ")
+            ));
+        }
+        if !self.drawing.fonts.is_empty() {
+            let mut lines = self.drawing.fonts.clone();
+            lines.dedup();
+            let more = lines.len().saturating_sub(LINES_NAMED_MAX);
+            let named: Vec<String> = lines
+                .iter()
+                .take(LINES_NAMED_MAX)
+                .map(usize::to_string)
+                .collect();
+            let more = if more > 0 {
+                format!(" and {more} more")
+            } else {
+                String::new()
+            };
+            parts.push(format!("a font named on lines {}{more}", named.join(", ")));
+        }
+        if !self.drawing.labelled {
+            parts.push("no `aria-label` on its `<svg>`, nor a `<title>` and `<desc>`".to_owned());
+        }
+        f.write_str(&parts.join("; "))
+    }
+}
+
+/// One thing wrong with a book's figures
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FigureProblem {
+    /// A figure that does not follow the page
+    Faults {
+        /// The figure, from the project root
+        figure: String,
+        /// The first page that shows it as an image, else the first that shows it
+        page: String,
+        /// What is wrong
+        faults: Faults,
+    },
+    /// A figure a page shows that cannot be read
+    Unreadable {
+        /// The figure
+        figure: String,
+        /// The first page that shows it
+        page: String,
+        /// Why, when it is there; `None`: no such file
+        why: Option<String>,
+    },
+    /// A waived figure that passes
+    WaivedClean {
+        /// The figure
+        figure: String,
+    },
+    /// A waiver of a figure no page shows
+    WaiverUnused {
+        /// The figure
+        figure: String,
+    },
+}
+
+impl fmt::Display for FigureProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Faults {
+                figure,
+                page,
+                faults,
+            } => write!(f, "{figure} (on {page}): {faults}"),
+            Self::Unreadable {
+                figure,
+                page,
+                why: None,
+            } => write!(f, "{figure} (on {page}): no such file"),
+            Self::Unreadable {
+                figure,
+                page,
+                why: Some(why),
+            } => write!(f, "{figure} (on {page}): unreadable: {why}"),
+            Self::WaivedClean { figure } => write!(
+                f,
+                "{figure}: passes the figure rules; drop its line from [figure_waivers] in {FILE}"
+            ),
+            Self::WaiverUnused { figure } => write!(
+                f,
+                "{FILE}: [figure_waivers] names `{figure}`, which no page in the nav shows"
+            ),
+        }
+    }
+}
+
 /// One thing wrong with a book's frame
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Problem {
@@ -524,6 +696,8 @@ pub enum Problem {
         /// The file, as a page would include it
         file: String,
     },
+    /// A figure that does not follow the page, or a stale figure waiver
+    Figure(FigureProblem),
 }
 
 impl fmt::Display for Problem {
@@ -583,20 +757,7 @@ impl fmt::Display for Problem {
                 level,
                 lines,
                 allowed,
-            } => {
-                let what = if *level == Level::Nomicon {
-                    "neither an include nor a sketch (`title=\"sketch: ...\"`)"
-                } else {
-                    "not an include of a compiled source (`--8<-- \"path:section\"`)"
-                };
-                let lines: Vec<String> = lines.iter().map(usize::to_string).collect();
-                write!(
-                    f,
-                    "{page}: {} `rust` fences {what}, {allowed} waived in {FILE}; lines {}",
-                    lines.len(),
-                    lines.join(", ")
-                )
-            }
+            } => bare_fences(f, page, *level, lines, *allowed),
             Self::WaivedTooMany {
                 page,
                 count,
@@ -615,18 +776,41 @@ impl fmt::Display for Problem {
                 "{FILE}: `{page}` waives fences of a page the nav does not list"
             ),
             Self::NotIncluded { file } => write!(f, "{file}: no page in the nav includes it"),
+            Self::Figure(problem) => write!(f, "{problem}"),
         }
     }
 }
 
+/// Formats [`Problem::BareFences`]
+fn bare_fences(
+    f: &mut fmt::Formatter<'_>,
+    page: &str,
+    level: Level,
+    lines: &[usize],
+    allowed: usize,
+) -> fmt::Result {
+    let what = if level == Level::Nomicon {
+        "neither an include nor a sketch (`title=\"sketch: ...\"`)"
+    } else {
+        "not an include of a compiled source (`--8<-- \"path:section\"`)"
+    };
+    let lines: Vec<String> = lines.iter().map(usize::to_string).collect();
+    write!(
+        f,
+        "{page}: {} `rust` fences {what}, {allowed} waived in {FILE}; lines {}",
+        lines.len(),
+        lines.join(", ")
+    )
+}
+
 /// Every problem of a book's frame, in nav order (see the module's docs)
 ///
-/// `nav` is checked against `checks`, each page as `read` gives it (`Ok(None)`: no such page; `Err`: why it does
-/// not read), and `generated` holds the files under [`GENERATED_DIR`] as pages include them.
+/// `nav` is checked against `checks`, each page and figure as `files` gives it, and `generated` holds the files
+/// under [`GENERATED_DIR`] as pages include them.
 pub fn check(
     checks: &Checks,
     nav: &Nav,
-    mut read: impl FnMut(&str) -> Result<Option<Page>, String>,
+    files: &mut impl Files,
     generated: &[String],
 ) -> Vec<Problem> {
     let mut problems = sections(checks, nav);
@@ -638,12 +822,13 @@ pub fn check(
     let mut seen = BTreeSet::new();
     let mut previous: Option<(Level, &str)> = None;
     let mut included = BTreeSet::new();
+    let mut shown = Shows::default();
     for NavPage { page, part } in &nav.pages {
         if !seen.insert(page.as_str()) {
             problems.push(Problem::Twice { page: page.clone() });
             continue;
         }
-        let found = match read(page) {
+        let found = match files.page(page) {
             Ok(Some(found)) => found,
             Ok(None) => {
                 problems.push(Problem::Unreadable {
@@ -661,6 +846,7 @@ pub fn check(
             }
         };
         included.extend(includes(&found.text).map(str::to_owned));
+        shown.add(page, &found, files.docs());
         let level = match front_matter_level(&found.text) {
             Some(Ok(level)) => level,
             value => {
@@ -702,6 +888,111 @@ pub fn check(
     for file in generated {
         if !included.contains(file) {
             problems.push(Problem::NotIncluded { file: file.clone() });
+        }
+    }
+    problems.extend(
+        figure_problems(checks, &shown, files)
+            .into_iter()
+            .map(Problem::Figure),
+    );
+    problems
+}
+
+/// How the pages show one figure
+#[derive(Debug)]
+struct Show {
+    /// The first page that shows it as an image, else the first that shows it
+    page: String,
+    /// Whether a page shows it as an image
+    image: bool,
+    /// Whether every page that shows it is copied from a repository the book does not pin
+    unpinned: bool,
+}
+
+/// The figures the pages show, in the order they first appear
+#[derive(Debug, Default)]
+struct Shows {
+    order: Vec<String>,
+    by_figure: BTreeMap<String, Show>,
+}
+
+impl Shows {
+    fn add(&mut self, page: &str, found: &Page, docs: &str) {
+        for figure in figures::shown(page, &found.text, docs) {
+            let image = figure.shown == Shown::Image;
+            if let Some(show) = self.by_figure.get_mut(&figure.path) {
+                if image && !show.image {
+                    page.clone_into(&mut show.page);
+                }
+                show.image |= image;
+                show.unpinned &= found.unpinned;
+            } else {
+                self.order.push(figure.path.clone());
+                self.by_figure.insert(
+                    figure.path,
+                    Show {
+                        page: page.to_owned(),
+                        image,
+                        unpinned: found.unpinned,
+                    },
+                );
+            }
+        }
+    }
+}
+
+/// The figures the pages show against the figure rules and the waivers
+fn figure_problems(checks: &Checks, shown: &Shows, files: &mut impl Files) -> Vec<FigureProblem> {
+    let mut problems = Vec::new();
+    for figure in &shown.order {
+        if checks.logos.contains(figure) {
+            continue;
+        }
+        let show = &shown.by_figure[figure];
+        let unreadable = |why| FigureProblem::Unreadable {
+            figure: figure.clone(),
+            page: show.page.clone(),
+            why,
+        };
+        let drawing = match files.figure(figure) {
+            Ok(Some(text)) => figures::read(&text).map_err(|e| e.to_string()),
+            Ok(None) => {
+                problems.push(unreadable(None));
+                continue;
+            }
+            Err(why) => Err(why),
+        };
+        let mut drawing = match drawing {
+            Ok(drawing) => drawing,
+            Err(why) => {
+                problems.push(unreadable(Some(why)));
+                continue;
+            }
+        };
+        // an image needs no label of its own: its alt text names it
+        drawing.labelled |= show.image;
+        let faults = Faults {
+            image: show.image,
+            drawing,
+        };
+        let waived = checks.figure_waivers.contains_key(figure);
+        if !faults.is_empty() && !waived {
+            problems.push(FigureProblem::Faults {
+                figure: figure.clone(),
+                page: show.page.clone(),
+                faults,
+            });
+        } else if faults.is_empty() && waived && !show.unpinned {
+            problems.push(FigureProblem::WaivedClean {
+                figure: figure.clone(),
+            });
+        }
+    }
+    for figure in checks.figure_waivers.keys() {
+        if !shown.by_figure.contains_key(figure) {
+            problems.push(FigureProblem::WaiverUnused {
+                figure: figure.clone(),
+            });
         }
     }
     problems
@@ -792,6 +1083,61 @@ level = "advanced"
         problems_of(nav, &format!("{CHECKS}\n{checks_extra}"), pages, &[], &[])
     }
 
+    /// The files of a test book: pages under `docs`, figures from the root
+    #[derive(Default)]
+    struct TestFiles {
+        pages: BTreeMap<String, String>,
+        unpinned: Vec<String>,
+        figures: BTreeMap<String, String>,
+        page_error: Option<String>,
+    }
+
+    impl Files for TestFiles {
+        fn docs(&self) -> &'static str {
+            "docs"
+        }
+
+        fn page(&mut self, page: &str) -> Result<Option<Page>, String> {
+            if let Some(e) = &self.page_error {
+                return Err(e.clone());
+            }
+            Ok(self.pages.get(page).map(|text| Page {
+                text: text.clone(),
+                unpinned: self.unpinned.iter().any(|u| u == page),
+            }))
+        }
+
+        fn figure(&mut self, path: &str) -> Result<Option<String>, String> {
+            Ok(self.figures.get(path).cloned())
+        }
+    }
+
+    fn nav_of(nav: &str) -> Nav {
+        let table: toml::Table = toml::from_str(&format!("nav = {nav}")).unwrap();
+        Nav::from_toml(table["nav"].as_array().unwrap()).unwrap()
+    }
+
+    fn base_files(pages: &[(&str, String)], unpinned: &[&str]) -> TestFiles {
+        let mut files = TestFiles::default();
+        for (name, level) in [("a.md", "basic"), ("b.md", "advanced"), ("c.md", "basic")] {
+            files.pages.insert(name.to_owned(), page(level, ""));
+        }
+        for (name, text) in pages {
+            files.pages.insert((*name).to_owned(), text.clone());
+        }
+        files.unpinned = unpinned.iter().map(|u| (*u).to_owned()).collect();
+        files
+    }
+
+    fn run(checks: &str, nav: &str, files: &mut TestFiles, generated: &[&str]) -> Vec<String> {
+        let checks = Checks::parse(checks).unwrap();
+        let generated: Vec<String> = generated.iter().map(|g| (*g).to_owned()).collect();
+        check(&checks, &nav_of(nav), files, &generated)
+            .iter()
+            .map(Problem::to_string)
+            .collect()
+    }
+
     fn problems_of(
         nav: &str,
         checks: &str,
@@ -799,28 +1145,7 @@ level = "advanced"
         unpinned: &[&str],
         generated: &[&str],
     ) -> Vec<String> {
-        let checks = Checks::parse(checks).unwrap();
-        let table: toml::Table = toml::from_str(&format!("nav = {nav}")).unwrap();
-        let nav = Nav::from_toml(table["nav"].as_array().unwrap()).unwrap();
-        let mut all: BTreeMap<&str, String> = [
-            ("a.md", page("basic", "")),
-            ("b.md", page("advanced", "")),
-            ("c.md", page("basic", "")),
-        ]
-        .into_iter()
-        .collect();
-        all.extend(pages.iter().cloned());
-        let generated: Vec<String> = generated.iter().map(|g| (*g).to_owned()).collect();
-        let read = |p: &str| {
-            Ok(all.get(p).map(|text| Page {
-                text: text.clone(),
-                unpinned: unpinned.contains(&p),
-            }))
-        };
-        check(&checks, &nav, read, &generated)
-            .iter()
-            .map(Problem::to_string)
-            .collect()
+        run(checks, nav, &mut base_files(pages, unpinned), generated)
     }
 
     #[test]
@@ -986,7 +1311,11 @@ level = "advanced"
                 part: "Basic".to_owned(),
             }],
         };
-        let got = check(&checks, &nav, |_| Err("not UTF-8".to_owned()), &[]);
+        let mut files = TestFiles {
+            page_error: Some("not UTF-8".to_owned()),
+            ..TestFiles::default()
+        };
+        let got = check(&checks, &nav, &mut files, &[]);
         assert_eq!(
             got.iter().map(Problem::to_string).collect::<Vec<_>>(),
             ["a.md: in the nav, but unreadable: not UTF-8"]
@@ -1061,5 +1390,126 @@ level = "advanced"
             vec!["\"p.md\""; NAV_ENTRIES_MAX].join(", ")
         );
         assert_eq!(nav(&many), Err(NavError::TooMany));
+    }
+
+    const GOOD_SVG: &str =
+        "<svg class=\"vz-svg\" role=\"img\" aria-label=\"A box\"><rect class=\"tint-blue\"/></svg>";
+    const OLD_SVG: &str = "<svg>\n<rect fill=\"#fff\" stroke=\"black\"/><text font-family=\"Helvetica\" fill=\"#333\" stroke=\"none\">x</text>\n<path fill=\"red\"/></svg>";
+    const FIGURE_NAV: &str = r#"[{ "Basic" = ["a.md", "g/c.md"] }, { "Advanced" = ["b.md"] }]"#;
+
+    /// A book whose page a.md inlines `inlined` and whose page g/c.md shows `image` as an image, with `figures`
+    fn figure_files(inlined: &str, image: &str, figures: &[(&str, &str)]) -> TestFiles {
+        let a = page(
+            "basic",
+            &format!(
+                "<figure class=\"vz-figure\" markdown=\"0\">\n--8<-- \"{inlined}\"\n</figure>\n"
+            ),
+        );
+        let c = page(
+            "basic",
+            &format!("![A box]({image}) and ![logo](/assets/logo.svg)\n"),
+        );
+        let mut files = base_files(&[("a.md", a), ("g/c.md", c)], &[]);
+        for (path, text) in figures {
+            files.figures.insert((*path).to_owned(), (*text).to_owned());
+        }
+        files
+    }
+
+    #[test]
+    fn a_figure_of_classes_inlined_with_a_label_passes_and_a_logo_is_left_alone() {
+        let mut files = figure_files(
+            "docs/figures/box.svg",
+            "../figures/box.svg",
+            &[("docs/figures/box.svg", GOOD_SVG)],
+        );
+        let checks = format!("logos = [\"docs/assets/logo.svg\"]\n{CHECKS}");
+        let got = run(&checks, FIGURE_NAV, &mut files, &[]);
+        assert_eq!(
+            got,
+            [
+                "docs/figures/box.svg (on g/c.md): shown as an image; inline it with `--8<--` in a `<figure>`"
+            ]
+        );
+        let c = page("basic", "![logo](/assets/logo.svg)\n");
+        files.pages.insert("g/c.md".to_owned(), c);
+        assert_eq!(
+            run(&checks, FIGURE_NAV, &mut files, &[]),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn colours_fonts_a_missing_label_and_a_missing_file_fail() {
+        let mut files = figure_files(
+            "docs/figures/old.svg",
+            "../assets/gone.svg",
+            &[
+                ("docs/figures/old.svg", OLD_SVG),
+                ("docs/assets/logo.svg", OLD_SVG),
+            ],
+        );
+        let checks = format!("logos = [\"docs/assets/logo.svg\"]\n{CHECKS}");
+        assert_eq!(
+            run(&checks, FIGURE_NAV, &mut files, &[]),
+            [
+                "docs/figures/old.svg (on a.md): 4 literal colours (line 2 fill: #fff, line 2 stroke: black, line 2 fill: #333 and 1 more); use the classes of vz-figures.css; a font named on lines 2; no `aria-label` on its `<svg>`, nor a `<title>` and `<desc>`",
+                "docs/assets/gone.svg (on g/c.md): no such file",
+            ]
+        );
+        files
+            .figures
+            .insert("docs/assets/gone.svg".to_owned(), "<svg".to_owned());
+        assert_eq!(
+            run(&checks, FIGURE_NAV, &mut files, &[])[1],
+            "docs/assets/gone.svg (on g/c.md): unreadable: line 1: a tag is not closed"
+        );
+    }
+
+    #[test]
+    fn a_problem_names_each_font_line_once_and_counts_the_rest() {
+        let faults = Faults {
+            image: false,
+            drawing: Drawing {
+                colours: vec![],
+                fonts: vec![1, 3, 3, 3, 4, 7, 9, 12, 15],
+                labelled: true,
+            },
+        };
+        assert_eq!(
+            faults.to_string(),
+            "a font named on lines 1, 3, 4, 7, 9 and 2 more"
+        );
+    }
+
+    #[test]
+    fn a_waived_figure_may_fail_until_it_passes() {
+        let figures = [
+            ("docs/figures/old.svg", OLD_SVG),
+            ("docs/figures/box.svg", GOOD_SVG),
+            ("docs/assets/logo.svg", OLD_SVG),
+        ];
+        let mut files = figure_files("docs/figures/old.svg", "../figures/box.svg", &figures);
+        files.pages.insert(
+            "g/c.md".to_owned(),
+            page("basic", "--8<-- \"docs/figures/box.svg\"\n"),
+        );
+        let checks = format!(
+            "{CHECKS}\n[figure_waivers]\n\"docs/figures/old.svg\" = \"redrawn later\"\n\"docs/figures/box.svg\" = \"redrawn\"\n\"docs/figures/gone.svg\" = \"x\"\n"
+        );
+        assert_eq!(
+            run(&checks, FIGURE_NAV, &mut files, &[]),
+            [
+                "docs/figures/box.svg: passes the figure rules; drop its line from [figure_waivers] in book_checks.toml",
+                "book_checks.toml: [figure_waivers] names `docs/figures/gone.svg`, which no page in the nav shows",
+            ]
+        );
+        files.unpinned = vec!["g/c.md".to_owned()];
+        assert_eq!(
+            run(&checks, FIGURE_NAV, &mut files, &[]),
+            [
+                "book_checks.toml: [figure_waivers] names `docs/figures/gone.svg`, which no page in the nav shows"
+            ]
+        );
     }
 }
