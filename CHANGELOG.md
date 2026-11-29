@@ -4,6 +4,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-29
+
 ### Added
 
 - `vz-figures.css`: classes and light and dark tokens for inlined SVG figures; `vz prep` and `vz assets` write it (FRAME-2).
