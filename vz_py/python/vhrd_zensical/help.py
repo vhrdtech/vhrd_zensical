@@ -97,7 +97,10 @@ def _value_item(body, pos):
 
 def _description(text, pos):
     """Plain text, but the bracketed `[env: ...]`, `[default: ...]` and `[possible values: ...]` marked"""
-    last = 0
+    lead = len(text) - len(text.lstrip())
+    if lead:
+        yield pos, Whitespace, text[:lead]
+    last = lead
     for m in ANNOTATION.finditer(text):
         if m.start() > last:
             yield pos + last, Text, text[last : m.start()]
