@@ -36,6 +36,8 @@
 .md-typeset .highlight .n { color: var(--md-code-fg-color); }
 .md-typeset .highlight .gp { color: var(--vz-code-prompt); font-weight: 600; }
 .md-typeset .highlight .go { color: var(--vz-code-comment); }
+/* The copy button reads innerText while [data-md-copying] is set: a session with prompts copies only its commands */
+.md-typeset .highlight:has(.gp) [data-md-copying] :is(.gp, .go) { display: none; }
 
 /* TOML: keys as names of things, table headers as types */
 .md-typeset .language-toml.highlight .n { color: var(--vz-code-constant); }

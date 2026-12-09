@@ -35,5 +35,12 @@ def test_lines_without_a_prompt_are_output():
     assert marked("$ tool --version\ntool 0.4.2\n")[-1] == (Generic.Output, "tool 0.4.2\n")
 
 
+def test_a_line_after_a_backslash_continues_the_command():
+    tokens = marked("$ tool run \\\n  --fast x\nout\n")
+    assert (Name.Attribute, "--fast") in tokens
+    assert tokens[-1] == (Generic.Output, "out\n")
+    assert [v for t, v in tokens if t is Generic.Prompt] == ["$ "]
+
+
 def test_pygments_finds_it_by_its_alias():
     assert isinstance(get_lexer_by_name("vz-console"), ConsoleLexer)

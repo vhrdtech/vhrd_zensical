@@ -4,7 +4,8 @@ Pygments' `console` lexer leaves every word of a command line as plain text: onl
 stand out. This lexer (alias `vz-console`) takes the same `$ ` lines and output, and marks each command's words by
 their place: the command (`Name.Function`), the subcommands that follow it before any flag (`Name.Tag`), the flags
 (`Name.Attribute`). A pipe, `&&`, `||` or `;` starts a new command, and so does the command that `xargs`, `sudo`,
-`env`, `time` or `exec` runs. Lines without a prompt are output (`Generic.Output`).
+`env`, `time` or `exec` runs. A line after a trailing backslash continues the command. Other lines without a prompt
+are output (`Generic.Output`).
 
 pymdownx.highlight maps the `console` fence to it, so a page keeps the fence GitHub knows:
 
@@ -39,18 +40,23 @@ class ConsoleLexer(Lexer):
     def get_tokens_unprocessed(self, text):
         bash = BashLexer(**self.options)
         pos = 0
+        continued = False
         for line in text.splitlines(keepends=True):
-            if line.startswith(PROMPT):
+            is_command = continued or line.startswith(PROMPT)
+            if continued:
+                yield from _command(bash, line, pos, at_command=False)
+            elif is_command:
                 yield pos, Generic.Prompt, PROMPT
                 yield from _command(bash, line[len(PROMPT) :], pos + len(PROMPT))
             else:
                 yield pos, Generic.Output, line
+            continued = is_command and line.rstrip("\r\n").endswith("\\")
             pos += len(line)
 
 
-def _command(bash, line, start):
-    """One command line's tokens, its words marked by their place"""
-    at_command, in_subcommands = True, False
+def _command(bash, line, start, at_command=True):
+    """One command line's tokens, its words marked by their place; a continuation line starts inside the command"""
+    in_subcommands = False
     for i, kind, value in bash.get_tokens_unprocessed(line):
         word = value.strip()
         if not word or kind in Token.Comment or kind in Token.Literal.String or kind in Name.Variable:

@@ -127,6 +127,11 @@ extra_css = ["stylesheets/vz-search-clear.css"]
 extra_javascript = ["javascripts/vz-search-clear.js"]
 ```
 
+## Copying commands
+
+- The copy button on a `console` block copies only the commands: `vz-code.css` hides the `$ ` prompts and the output lines while the button reads the block, so a paste runs as is.
+- A line after a trailing backslash is part of the command and is copied. A block without any prompt copies whole, as every other fence does.
+
 ## Terminal recordings
 
 A recording shows a command's live output on the page: a dashboard that updates, a log that scrolls. Each recording comes with a transcript of the same run, the plain text a reader sees when the recording cannot play. The kit shows the transcript first and swaps in the player when it can.
