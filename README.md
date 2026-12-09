@@ -127,6 +127,37 @@ extra_css = ["stylesheets/vz-search-clear.css"]
 extra_javascript = ["javascripts/vz-search-clear.js"]
 ```
 
+## Terminal recordings
+
+A recording shows a command's live output on the page: a dashboard that updates, a log that scrolls. Each recording comes with a transcript of the same run, the plain text a reader sees when the recording cannot play. The kit shows the transcript first and swaps in the player when it can.
+
+A page names both files in a `/// cast` block, by their paths from the project root. The text after `|` is the caption, shown below the figure like a figure's; it is optional:
+
+```text
+/// cast | `pw power watch`: the rails, once a second
+    recording: docs/casts/power-watch.cast
+    transcript: docs/casts/power-watch.txt
+///
+```
+
+The book turns on the extension and lists the files that `vz prep` and `vz assets` write:
+
+```toml
+[project]
+extra_css = ["stylesheets/vz-casts.css"]
+extra_javascript = ["javascripts/vz-casts.js"]
+
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions."vhrd_zensical.casts"]
+```
+
+- The recording is an asciicast v2 file, as `asciinema rec` writes it. It must lie under the docs folder, so that the site serves it.
+- The transcript renders as a `console` block, so it takes the `vz-console` colours like any other shell session on the page.
+- The player replaces the transcript once the figure scrolls into view, on a screen at least 40rem wide, with JavaScript on, and only when the reader has not asked for reduced motion. It starts by itself, loops, and cuts any pause longer than 2 seconds.
+- The player is asciinema-player 3.18.0, served from the book itself: `vz-asciinema-player.js` and `.css`, with its licence beside them. The script `vz-casts.js` loads them on the first recording that plays, so a page without one loads nothing.
+- The terminal takes the page's code background, text colour, and code font, and its 16 terminal colours have one set for the light scheme and one for the dark.
+- `vz check` fails a block that does not read, a recording or transcript that is missing or empty, a recording outside the docs folder, and a recording whose first line is no asciicast v2 header. The build fails on the same problems.
+
 ## Proofread display
 
 The review extension shows how much of each page has been proofread, from the book's `glossator book export`:
@@ -193,7 +224,7 @@ vz_home_link = true
 | Crate | What |
 |---|---|
 | `vz_core` | the book formats: types and parsers, no I/O |
-| `vz_refs` | the code index, the code cards, the proofread badge and marks, and their assets |
+| `vz_refs` | the code index, the code cards, the proofread badge and marks, the recordings' figures, and their assets |
 | `vz_stamp` | the footer build stamp |
 | `vz_cli` | the `vz` command |
 | `vz_py` | the extension module `vhrd_zensical._vz` and the Python package (`vz_py/python/vhrd_zensical`) |
@@ -201,3 +232,5 @@ vz_home_link = true
 ## Licence
 
 Either of [`LICENSE-MIT`](LICENSE-MIT) or [`LICENSE-APACHE`](LICENSE-APACHE), at your option.
+
+The vendored asciinema-player in `vz_refs/assets/asciinema-player` keeps its own licence, Apache-2.0, in the `LICENSE` file beside it.

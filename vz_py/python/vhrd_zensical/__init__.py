@@ -8,6 +8,8 @@
   (``<abbr>``).
 - ``vhrd_zensical.review``: a page's proofreading from the book's review file: a badge under the title, and review
   marks beside its sections that the reader turns on with a button or the ``r`` key.
+- ``vhrd_zensical.casts``: a ``/// cast`` block shows a terminal recording, its transcript as a ``console`` block
+  until the player replaces it.
 - ``vhrd_zensical.shell``: the ``console`` fence's lexer (alias ``vz-console``): commands, subcommands and flags in
   their own colours.
 - ``vhrd_zensical.help``: the ``help`` fence's lexer (alias ``vz-help``): a command's ``--help`` in clap's layout, the

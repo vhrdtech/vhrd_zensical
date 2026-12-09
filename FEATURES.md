@@ -38,6 +38,10 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 
 - ✅ `REVIEW-1` proofread-display: the `vhrd_zensical.review` extension reads glossator's book export (`vz_core::review`, format 1; another format or no file shows nothing); a badge `Read 82% · changed since` above the table of contents. Review marks per block, from the export's line runs (per section when the blocks do not line up), with the day on hover. The reader turns them on with the badge or the `r` key, kept in localStorage.
 
+## CAST - terminal recordings
+
+- ✅ `CAST-1` live-recordings: a `/// cast` block names an asciicast v2 recording and its transcript; the `vhrd_zensical.casts` extension shows the transcript as a `console` block, and `vz-casts.js` replaces it in view with the vendored asciinema-player 3.18.0 (wide screens, no reduced motion; autoplay, loop, 2 s idle limit), in the page's code colours, light and dark. `vz prep` and `vz assets` write the player; `vz check` fails a missing or unfit recording or transcript.
+
 ## PKG - package and command
 
 - ✅ `PKG-1` one-wheel: the package `vhrd-zensical` carries the extension module `vhrd_zensical._vz` and the console script `vz` (`vz_cli`), one version; `vz` has `--version`, `--color`, completion and a self-registering command registry.
