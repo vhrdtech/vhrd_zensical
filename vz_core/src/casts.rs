@@ -27,9 +27,11 @@ pub const OPENER: &str = "/// cast";
 pub const CLOSER: &str = "///";
 
 /// Bytes of a recording's first line at most: its header
+// spirit-level: allow(exact-units-quantity) vz_core depends on serde and toml only; a caller passes it to take()
 pub const HEADER_BYTES_MAX: usize = 4096;
 
 /// Columns or rows of a recording at most
+// spirit-level: allow(exact-units-quantity) a count of terminal cells, compared with the header's plain JSON numbers
 pub const SIZE_MAX: u32 = 1000;
 
 /// One block of a page
@@ -156,55 +158,57 @@ pub fn find(text: &str) -> Result<Vec<Cast>, CastError> {
         let Some(caption) = opening(line) else {
             continue;
         };
-        let start = index + 1;
-        let mut recording = None;
-        let mut transcript = None;
-        let mut end = None;
-        for (index, line) in lines.by_ref() {
-            let number = index + 1;
-            if line.trim_end() == CLOSER {
-                end = Some(number);
-                break;
-            }
-            if line.trim().is_empty() {
-                continue;
-            }
-            let (key, value) = option(line).ok_or(CastError::NotAnOption { line: number })?;
-            let slot = match key {
-                "recording" => (&mut recording, "recording"),
-                "transcript" => (&mut transcript, "transcript"),
-                key => {
-                    return Err(CastError::UnknownKey {
-                        line: number,
-                        key: key.to_owned(),
-                    });
-                }
-            };
-            if slot.0.is_some() {
-                return Err(CastError::Twice {
-                    line: number,
-                    key: slot.1,
-                });
-            }
-            if !is_project_path(value) {
-                return Err(CastError::BadPath {
-                    line: number,
-                    path: value.to_owned(),
-                });
-            }
-            *slot.0 = Some(value.to_owned());
-        }
-        let end = end.ok_or(CastError::Unclosed { line: start })?;
-        let missing = |key| CastError::Missing { line: start, key };
-        out.push(Cast {
-            line: start,
-            end,
-            caption: caption.to_owned(),
-            recording: recording.ok_or_else(|| missing("recording"))?,
-            transcript: transcript.ok_or_else(|| missing("transcript"))?,
-        });
+        out.push(block(index + 1, caption, &mut lines)?);
     }
     Ok(out)
+}
+
+/// The block whose opening line is `start`, its options and closer taken from `lines`
+fn block<'a>(
+    start: usize,
+    caption: &str,
+    lines: &mut impl Iterator<Item = (usize, &'a str)>,
+) -> Result<Cast, CastError> {
+    let mut recording = None;
+    let mut transcript = None;
+    for (index, line) in lines {
+        let number = index + 1;
+        if line.trim_end() == CLOSER {
+            let missing = |key| CastError::Missing { line: start, key };
+            return Ok(Cast {
+                line: start,
+                end: number,
+                caption: caption.to_owned(),
+                recording: recording.ok_or_else(|| missing("recording"))?,
+                transcript: transcript.ok_or_else(|| missing("transcript"))?,
+            });
+        }
+        if line.trim().is_empty() {
+            continue;
+        }
+        let (key, value) = option(line).ok_or(CastError::NotAnOption { line: number })?;
+        let (slot, key) = match key {
+            "recording" => (&mut recording, "recording"),
+            "transcript" => (&mut transcript, "transcript"),
+            key => {
+                return Err(CastError::UnknownKey {
+                    line: number,
+                    key: key.to_owned(),
+                });
+            }
+        };
+        if slot.is_some() {
+            return Err(CastError::Twice { line: number, key });
+        }
+        if !is_project_path(value) {
+            return Err(CastError::BadPath {
+                line: number,
+                path: value.to_owned(),
+            });
+        }
+        *slot = Some(value.to_owned());
+    }
+    Err(CastError::Unclosed { line: start })
 }
 
 /// The caption of an opening line, empty when it has none
@@ -411,6 +415,8 @@ impl fmt::Display for CastProblem {
         }
     }
 }
+
+impl std::error::Error for CastProblem {}
 
 /// The problems of the blocks of page `page`, whose text is `text`, reading their files through `files`; the
 /// files the blocks name go into `included`

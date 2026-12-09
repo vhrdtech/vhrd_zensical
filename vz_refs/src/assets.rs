@@ -1,7 +1,7 @@
-//! The files a book serves beside its pages: stylesheets and scripts of the cards, code, review marks, figures,
-//! search clear button and terminal recordings, with the asciinema-player the recordings' script loads.
+//! The files a book serves beside its pages.
 //!
-//! `vz` writes them into the book's docs folder at every build; they never belong in git. The book registers
+//! They are the stylesheets and scripts of the cards, code, review marks, figures, search clear button and
+//! terminal recordings, with the asciinema-player the recordings' script loads. `vz` writes them into the book's docs folder at every build; they never belong in git. The book registers
 //! them in `zensical.toml`:
 //!
 //! ```toml

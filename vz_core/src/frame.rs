@@ -730,23 +730,8 @@ impl fmt::Display for Problem {
                 "top-level section `{section}` is neither a ramp part nor a shelf outside it in {FILE}"
             ),
             Self::Twice { page } => write!(f, "{page}: listed twice in the nav"),
-            Self::Unreadable { page, why: None } => {
-                write!(f, "{page}: in the nav, but no such page")
-            }
-            Self::Unreadable {
-                page,
-                why: Some(why),
-            } => write!(f, "{page}: in the nav, but unreadable: {why}"),
-            Self::Level { page, value: None } => {
-                write!(f, "{page}: no `level:` in its front matter")
-            }
-            Self::Level {
-                page,
-                value: Some(value),
-            } => write!(
-                f,
-                "{page}: `level: {value}` is none of basic, advanced, nomicon"
-            ),
+            Self::Unreadable { page, why } => unreadable(f, page, why.as_deref()),
+            Self::Level { page, value } => level(f, page, value.as_deref()),
             Self::WrongPart {
                 page,
                 level,
@@ -776,15 +761,7 @@ impl fmt::Display for Problem {
                 page,
                 count,
                 allowed,
-            } => write!(
-                f,
-                "{page}: {count} bare `rust` fences, {allowed} waived: lower its count in {FILE} to {count}{}",
-                if *count == 0 {
-                    ", that is, drop the line"
-                } else {
-                    ""
-                }
-            ),
+            } => waived_too_many(f, page, *count, *allowed),
             Self::WaiverUnlisted { page } => write!(
                 f,
                 "{FILE}: `{page}` waives fences of a page the nav does not list"
@@ -794,6 +771,43 @@ impl fmt::Display for Problem {
             Self::Cast(problem) => write!(f, "{problem}"),
         }
     }
+}
+
+/// Formats [`Problem::Unreadable`]
+fn unreadable(f: &mut fmt::Formatter<'_>, page: &str, why: Option<&str>) -> fmt::Result {
+    match why {
+        None => write!(f, "{page}: in the nav, but no such page"),
+        Some(why) => write!(f, "{page}: in the nav, but unreadable: {why}"),
+    }
+}
+
+/// Formats [`Problem::Level`]
+fn level(f: &mut fmt::Formatter<'_>, page: &str, value: Option<&str>) -> fmt::Result {
+    match value {
+        None => write!(f, "{page}: no `level:` in its front matter"),
+        Some(value) => write!(
+            f,
+            "{page}: `level: {value}` is none of basic, advanced, nomicon"
+        ),
+    }
+}
+
+/// Formats [`Problem::WaivedTooMany`]
+fn waived_too_many(
+    f: &mut fmt::Formatter<'_>,
+    page: &str,
+    count: usize,
+    allowed: usize,
+) -> fmt::Result {
+    let drop = if count == 0 {
+        ", that is, drop the line"
+    } else {
+        ""
+    };
+    write!(
+        f,
+        "{page}: {count} bare `rust` fences, {allowed} waived: lower its count in {FILE} to {count}{drop}"
+    )
 }
 
 /// Formats [`Problem::BareFences`]

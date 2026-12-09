@@ -1,0 +1,4 @@
+# typos, as spl check runs it
+[files]
+# asciinema-player, vendored verbatim from npm: its minified names are not words
+extend-exclude = ["vz_refs/assets/asciinema-player/"]
