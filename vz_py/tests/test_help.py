@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from pygments.lexers import get_lexer_by_name
@@ -81,3 +82,30 @@ def test_the_real_ww_help_loses_no_text():
 
 def test_pygments_finds_it_by_its_alias():
     assert isinstance(get_lexer_by_name("vz-help"), HelpLexer)
+
+
+def help_blocks(name):
+    """The `text` fences of a generated reference page"""
+    return re.findall(r"```text\n(.*?)```", real(name), re.S)
+
+
+def test_portwright_reference_blocks_lose_no_text_and_mark_their_parts():
+    for name in ("power.inc", "debug.inc"):
+        blocks = help_blocks(name)
+        assert len(blocks) > 3
+        for src in blocks:
+            tokens = list(HelpLexer().get_tokens(src))
+            assert "".join(v for _, v in tokens) == src
+            assert (Generic.Heading, "Usage:") in tokens
+            assert not [v for t, v in tokens if t is Text and v.lstrip().startswith(("-", "<"))]
+
+
+def test_portwright_power_options():
+    words = marked(help_blocks("power.inc")[0])
+    assert (Name.Function, "portwright") in words
+    assert (Name.Tag, "cycle") in words
+    assert (Name.Attribute, "--color") in words
+    assert (Name.Decorator, "[env: PORTWRIGHT_DEVICE=]") in words
+    assert (Name.Decorator, "[default: auto]") in words
+    assert (Name.Constant, "jsonl") in words
+    assert (Generic.Heading, "Options:") in words
