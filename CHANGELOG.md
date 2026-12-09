@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Search highlight: Esc or a button clears marks and `?h=`; `vz prep` writes `vz-search-clear.js` and `.css` (THEME-2).
+
 ## [0.6.0] - 2026-12-09
 
 ### Added

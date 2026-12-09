@@ -16,6 +16,6 @@ Layer `model`: depends on `vz_core` only.
 | `review` | the review file read (missing or another format: nothing), a page's proofreading badge, each block's review mark |
 | `page` | the page and line a failing reference names |
 | `read` | a book's files read whole, bounded |
-| `assets` | `stylesheets/vz-refs.css`, `javascripts/vz-refs.js` (the cards) `stylesheets/vz-code.css` (the code colours), `stylesheets/vz-review.css` and `javascripts/vz-review.js` (the review marks), `stylesheets/vz-figures.css` (the figures), relative to the docs folder |
+| `assets` | `stylesheets/vz-refs.css`, `javascripts/vz-refs.js` (the cards) `stylesheets/vz-code.css` (the code colours), `stylesheets/vz-review.css` and `javascripts/vz-review.js` (the review marks), `stylesheets/vz-figures.css` (the figures), `stylesheets/vz-search-clear.css` and `javascripts/vz-search-clear.js` (the search highlight's clear button), relative to the docs folder |
 
-`tests/projects/refs` is the fixture workspace the index tests read; `tests/projects/book` is a fixture book copying a page from `tests/projects/la`; `tests/vz-refs.test.mjs` and `tests/vz-review.test.mjs` test the cards' and the review marks' scripts on a fake page (`just test-js`, needs node).
+`tests/projects/refs` is the fixture workspace the index tests read; `tests/projects/book` is a fixture book copying a page from `tests/projects/la`; `tests/vz-refs.test.mjs` and `tests/vz-review.test.mjs` and `tests/vz-search-clear.test.mjs` test the cards', the review marks' and the search clear scripts on a fake page (`just test-js`, needs node).
