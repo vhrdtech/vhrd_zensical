@@ -100,7 +100,7 @@ fn is_svg(path: &str) -> bool {
 }
 
 /// The character and length of the fence `trimmed` opens
-fn fence_opening(trimmed: &str) -> Option<(char, usize)> {
+pub(crate) fn fence_opening(trimmed: &str) -> Option<(char, usize)> {
     let ch = trimmed.chars().next().filter(|c| *c == '`' || *c == '~')?;
     let len = trimmed.chars().take_while(|c| *c == ch).count();
     let info = &trimmed[len..];

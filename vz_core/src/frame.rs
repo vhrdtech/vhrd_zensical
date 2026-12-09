@@ -30,11 +30,15 @@
 //! - a figure, an SVG a page shows (see [`crate::figures`]) other than a logo, that is shown as an image instead of
 //!   inlined, has a literal colour or a font, or is inlined without an `aria-label` or a `<title>` and `<desc>`;
 //!   a figure the book waives may, until it passes: then its waiver fails, except when only pages copied from a
-//!   repository the book does not pin show it. A waiver of a figure no page shows fails too.
+//!   repository the book does not pin show it. A waiver of a figure no page shows fails too;
+//! - a terminal recording block (see [`crate::casts`]) that does not read, or whose recording or transcript is
+//!   missing, unreadable or empty, whose recording lies outside the docs folder or has no asciicast v2 header.
+//!   Both files count as included, so a recording under [`GENERATED_DIR`] is not stale output.
 //!
 //! Types, parsers and the check over texts the caller reads; no I/O.
 
 use crate::FILE_BYTES_MAX;
+use crate::casts::{self, CastProblem};
 use crate::figures::{self, Drawing, Shown};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -459,12 +463,20 @@ pub trait Files {
     /// Why the page is there but does not read; `Ok(None)`: no such page.
     fn page(&mut self, page: &str) -> Result<Option<Page>, String>;
 
-    /// The text of a figure, by its path from the project root
+    /// The text of a file (a figure, a transcript), by its path from the project root
     ///
     /// # Errors
     ///
     /// Why the file is there but does not read; `Ok(None)`: no such file.
-    fn figure(&mut self, path: &str) -> Result<Option<String>, String>;
+    fn file(&mut self, path: &str) -> Result<Option<String>, String>;
+
+    /// The first line of a file (a recording), without its newline, by its path from the project root; at most
+    /// [`casts::HEADER_BYTES_MAX`] bytes and one more, so a longer line shows as too long
+    ///
+    /// # Errors
+    ///
+    /// Why the file is there but does not read; `Ok(None)`: no such file.
+    fn first_line(&mut self, path: &str) -> Result<Option<String>, String>;
 }
 
 /// What keeps a figure from following the page
@@ -698,6 +710,8 @@ pub enum Problem {
     },
     /// A figure that does not follow the page, or a stale figure waiver
     Figure(FigureProblem),
+    /// A terminal recording block that does not read, or a file it names that is not fit to show
+    Cast(CastProblem),
 }
 
 impl fmt::Display for Problem {
@@ -777,6 +791,7 @@ impl fmt::Display for Problem {
             ),
             Self::NotIncluded { file } => write!(f, "{file}: no page in the nav includes it"),
             Self::Figure(problem) => write!(f, "{problem}"),
+            Self::Cast(problem) => write!(f, "{problem}"),
         }
     }
 }
@@ -847,6 +862,11 @@ pub fn check(
         };
         included.extend(includes(&found.text).map(str::to_owned));
         shown.add(page, &found, files.docs());
+        problems.extend(
+            casts::check_page(page, &found.text, files, &mut included)
+                .into_iter()
+                .map(Problem::Cast),
+        );
         let level = match front_matter_level(&found.text) {
             Some(Ok(level)) => level,
             value => {
@@ -954,7 +974,7 @@ fn figure_problems(checks: &Checks, shown: &Shows, files: &mut impl Files) -> Ve
             page: show.page.clone(),
             why,
         };
-        let drawing = match files.figure(figure) {
+        let drawing = match files.file(figure) {
             Ok(Some(text)) => figures::read(&text).map_err(|e| e.to_string()),
             Ok(None) => {
                 problems.push(unreadable(None));
@@ -1107,8 +1127,15 @@ level = "advanced"
             }))
         }
 
-        fn figure(&mut self, path: &str) -> Result<Option<String>, String> {
+        fn file(&mut self, path: &str) -> Result<Option<String>, String> {
             Ok(self.figures.get(path).cloned())
+        }
+
+        fn first_line(&mut self, path: &str) -> Result<Option<String>, String> {
+            Ok(self
+                .figures
+                .get(path)
+                .map(|text| text.lines().next().unwrap_or_default().to_owned()))
         }
     }
 
@@ -1509,6 +1536,71 @@ level = "advanced"
             run(&checks, FIGURE_NAV, &mut files, &[]),
             [
                 "book_checks.toml: [figure_waivers] names `docs/figures/gone.svg`, which no page in the nav shows"
+            ]
+        );
+    }
+
+    const CAST_NAV: &str = r#"[{ "Basic" = ["a.md", "c.md"] }, { "Advanced" = ["b.md"] }]"#;
+    const CAST_HEADER: &str =
+        "{\"version\": 2, \"width\": 80, \"height\": 24}\n[0.5, \"o\", \"x\"]\n";
+
+    fn cast_block(recording: &str, transcript: &str) -> String {
+        format!("/// cast | A run\n    recording: {recording}\n    transcript: {transcript}\n///\n")
+    }
+
+    #[test]
+    fn a_recording_and_transcript_that_are_there_pass_and_count_as_included() {
+        let a = page(
+            "basic",
+            &cast_block("docs/generated/w.cast", "docs/generated/w.txt"),
+        );
+        let mut files = base_files(&[("a.md", a)], &[]);
+        files
+            .figures
+            .insert("docs/generated/w.cast".to_owned(), CAST_HEADER.to_owned());
+        files.figures.insert(
+            "docs/generated/w.txt".to_owned(),
+            "$ pw power watch\n".to_owned(),
+        );
+        let generated = ["docs/generated/w.cast", "docs/generated/w.txt"];
+        assert_eq!(
+            run(CHECKS, CAST_NAV, &mut files, &generated),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn a_missing_or_unfit_recording_or_transcript_fails() {
+        let a = page(
+            "basic",
+            &format!(
+                "{}\n{}\n{}",
+                cast_block("docs/w.cast", "docs/w.txt"),
+                cast_block("target/w.cast", "docs/empty.txt"),
+                cast_block("docs/v3.cast", "docs/t.txt")
+            ),
+        );
+        let c = page("basic", "/// cast\n    recording: docs/w.cast\n");
+        let mut files = base_files(&[("a.md", a), ("c.md", c)], &[]);
+        files
+            .figures
+            .insert("docs/empty.txt".to_owned(), "\n".to_owned());
+        files
+            .figures
+            .insert("docs/t.txt".to_owned(), "$ x\n".to_owned());
+        files.figures.insert(
+            "docs/v3.cast".to_owned(),
+            "{\"version\": 3, \"term\": {}}\n".to_owned(),
+        );
+        assert_eq!(
+            run(CHECKS, CAST_NAV, &mut files, &[]),
+            [
+                "a.md: line 7: the recording `docs/w.cast`: no such file",
+                "a.md: line 7: the transcript `docs/w.txt`: no such file",
+                "a.md: line 12: the recording `target/w.cast`: outside the docs folder, so the site does not serve it",
+                "a.md: line 12: the transcript `docs/empty.txt`: empty",
+                "a.md: line 17: the recording `docs/v3.cast`: asciicast version 3; the kit plays version 2",
+                "c.md: line 7: `/// cast` has no closing `///`",
             ]
         );
     }

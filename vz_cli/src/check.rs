@@ -1,6 +1,7 @@
 //! `vz check`: the book's frame against its `book_checks.toml` ([`vz_core::frame`]): the nav in level order, a
 //! level on every page, no page twice, no bare `rust` fence beyond the waived counts, no stale generated output,
-//! figures that follow the page's scheme (inlined, classes only, labelled) unless waived.
+//! figures that follow the page's scheme (inlined, classes only, labelled) unless waived, terminal recordings whose
+//! recording and transcript are there.
 //! Pages are read from the docs folder, so a book that copies pages from other repositories assembles them first;
 //! a page its sources file lists is a copy, and one of a source the book does not pin (`pinned = false`) may hold
 //! fewer bare fences than waived.
@@ -11,8 +12,10 @@ use crate::written::{Did, Written, report};
 use clap::{ArgMatches, Command, FromArgMatches};
 use std::error::Error;
 use std::fmt;
+use std::io::{BufRead, Read};
 use std::path::{Path, PathBuf};
 use vc_ui::{Exit, Paint};
+use vz_core::casts;
 use vz_core::frame::{self, Checks, ChecksError, Files, Nav, NavError, Page, Problem};
 use vz_core::sources::{Sources, SourcesError};
 use vz_refs::read::FileError;
@@ -30,7 +33,7 @@ struct Args {
 pub(crate) fn command() -> Command {
     <Args as clap::Args>::augment_args(
         Command::new("check")
-            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files, figures")
+            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files, figures, recordings")
             .display_order(45),
     )
     .after_help("Examples:\n  vz check\n  vz check --root ../book")
@@ -178,9 +181,34 @@ impl Files for BookFiles<'_> {
         }))
     }
 
-    fn figure(&mut self, path: &str) -> Result<Option<String>, String> {
+    fn file(&mut self, path: &str) -> Result<Option<String>, String> {
         read_text(&self.book.root.join(path))
     }
+
+    fn first_line(&mut self, path: &str) -> Result<Option<String>, String> {
+        first_line(&self.book.root.join(path))
+    }
+}
+
+/// A file's first line without its newline, at most [`casts::HEADER_BYTES_MAX`] bytes and one more: `Ok(None)`
+/// when it is not there
+fn first_line(path: &Path) -> Result<Option<String>, String> {
+    let file = match std::fs::File::open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.to_string()),
+    };
+    let mut line = Vec::new();
+    std::io::BufReader::new(file)
+        .take(casts::HEADER_BYTES_MAX as u64 + 1)
+        .read_until(b'\n', &mut line)
+        .map_err(|e| e.to_string())?;
+    if line.last() == Some(&b'\n') {
+        line.pop();
+    }
+    String::from_utf8(line)
+        .map(Some)
+        .map_err(|e| format!("its first line is no UTF-8 text: {e}"))
 }
 
 /// A page's or figure's text: `Ok(None)` when it is not there
@@ -369,6 +397,41 @@ mod tests {
             problems.iter().map(Problem::to_string).collect::<Vec<_>>(),
             [
                 "pages/assets/old.svg (on sub/b.md): shown as an image; inline it with `--8<--` in a `<figure>`"
+            ]
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_recording_is_read_from_the_root_by_its_first_line() {
+        let dir = book("casts", r#"[{ "Basic" = ["a.md"] }]"#, None);
+        page(
+            &dir,
+            "docs",
+            "a.md",
+            "/// cast | A run\n    recording: docs/generated/w.cast\n    transcript: docs/generated/w.txt\n///\n",
+        );
+        std::fs::create_dir_all(dir.join("docs/generated")).unwrap();
+        let long_event = format!(
+            "[0.5, \"o\", \"{}\"]\n",
+            "x".repeat(casts::HEADER_BYTES_MAX * 2)
+        );
+        std::fs::write(
+            dir.join("docs/generated/w.cast"),
+            format!("{{\"version\": 2, \"width\": 80, \"height\": 24}}\n{long_event}"),
+        )
+        .unwrap();
+        std::fs::write(dir.join("docs/generated/w.txt"), "$ x\n").unwrap();
+        let (_, problems) = check(&dir).unwrap();
+        assert_eq!(problems, []);
+        std::fs::write(dir.join("docs/generated/w.cast"), long_event).unwrap();
+        std::fs::remove_file(dir.join("docs/generated/w.txt")).unwrap();
+        let (_, problems) = check(&dir).unwrap();
+        assert_eq!(
+            problems.iter().map(Problem::to_string).collect::<Vec<_>>(),
+            [
+                "a.md: line 5: the recording `docs/generated/w.cast`: its first line is over 4096 bytes: no asciicast header",
+                "a.md: line 5: the transcript `docs/generated/w.txt`: no such file",
             ]
         );
         std::fs::remove_dir_all(&dir).unwrap();
