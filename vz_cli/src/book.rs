@@ -58,6 +58,8 @@ pub(crate) struct Book {
     pub(crate) custom_dir: Option<String>,
     /// `repo_url`: the repository code links and the stamp read commits against
     pub(crate) repo_url: Option<String>,
+    /// `extra.vz_home_link`: the book name links to the home page (`vz prep` writes the theme overrides)
+    pub(crate) home_link: bool,
     /// `nav`: the pages in click order, as written; empty when the book names none
     pub(crate) nav: Vec<Value>,
     /// `markdown_extensions`, read through [`vz_core::ext`]
@@ -89,12 +91,19 @@ impl Book {
             .and_then(Value::as_table)
             .cloned()
             .unwrap_or_default();
+        let home_link = project
+            .get("extra")
+            .and_then(Value::as_table)
+            .and_then(|t| t.get("vz_home_link"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         Ok(Self {
             root: root.to_owned(),
             docs_dir: string("docs_dir").unwrap_or_else(|| DEFAULT_DOCS_DIR.to_owned()),
             site_dir: string("site_dir").unwrap_or_else(|| DEFAULT_SITE_DIR.to_owned()),
             custom_dir,
             repo_url: string("repo_url"),
+            home_link,
             nav: project
                 .get("nav")
                 .and_then(Value::as_array)
@@ -149,6 +158,7 @@ mod tests {
         assert_eq!(b.site_dir, "site");
         assert_eq!(b.custom_dir, None);
         assert_eq!(b.repo_url, None);
+        assert!(!b.home_link);
         assert_eq!(b.docs("a.css"), b.root.join("docs/a.css"));
     }
 
@@ -165,6 +175,12 @@ mod tests {
             b.custom("partials/vz-stamp.html").unwrap(),
             b.root.join("overrides/partials/vz-stamp.html")
         );
+    }
+
+    #[test]
+    fn home_link_is_read_from_extra() {
+        let b = book("[project]\n[project.extra]\nvz_home_link = true\n");
+        assert!(b.home_link);
     }
 
     #[test]

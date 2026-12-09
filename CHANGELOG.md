@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- `extra.vz_home_link`: `vz prep` links the book name to the home page in the header and the open menu (THEME-1).
+
 ## [0.5.0] - 2026-11-29
 
 ### Added

@@ -1,6 +1,7 @@
 //! `vz prep`: everything a book's `zensical.toml` settings ask for, in one step: the glossary check and code
 //! index and the cards' files when the book turns them on (`vz refs`'s job), every asset the kit ships (`vz
-//! assets`'s), and the footer build stamp when the book names a theme `custom_dir` (`vz stamp`'s). `vz build`
+//! assets`'s), the footer build stamp when the book names a theme `custom_dir` (`vz stamp`'s), and the book name's home link
+//! when `extra.vz_home_link` is on (`home_link`'s). `vz build`
 //! and `vz serve` run this first, always writing (never `--check`).
 
 use crate::book::Book;
@@ -92,6 +93,7 @@ pub(crate) fn prep(
     if book.custom_dir.is_some() {
         out.extend(crate::stamp::write_stamp(root, &book, name, check)?);
     }
+    out.extend(crate::home_link::write(&book, check)?);
     Ok(out)
 }
 
@@ -167,6 +169,53 @@ mod tests {
                 "docs/stylesheets/vz-figures.css",
             ]
         );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn writes_the_home_link_overrides_when_the_book_turns_them_on() {
+        let dir =
+            std::env::temp_dir().join(format!("vz_cli_prep_test_home_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("zensical.toml"),
+            "[project]\n[project.theme]\ncustom_dir = \"overrides\"\n[project.extra]\nvz_home_link = true\n",
+        )
+        .unwrap();
+        let written = prep(&dir, None, None, false).unwrap();
+        let paths: Vec<String> = written
+            .iter()
+            .map(|w| w.path.strip_prefix(&dir).unwrap().display().to_string())
+            .collect();
+        assert_eq!(
+            paths[paths.len() - 2..],
+            [
+                "overrides/partials/header.html",
+                "overrides/partials/nav.html"
+            ]
+        );
+        let header = std::fs::read_to_string(dir.join("overrides/partials/header.html")).unwrap();
+        assert!(header.contains("class=\"vz-home-link\">{{ config.site_name }}</a>"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn home_link_without_custom_dir_is_refused() {
+        let dir =
+            std::env::temp_dir().join(format!("vz_cli_prep_test_home_no_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("zensical.toml"),
+            "[project]\n[project.extra]\nvz_home_link = true\n",
+        )
+        .unwrap();
+        let e = prep(&dir, None, None, false).unwrap_err();
+        assert!(e.to_string().contains("custom_dir"), "{e}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

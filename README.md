@@ -158,6 +158,17 @@ book:
 - The file holds only counts, states and a day, never names, keys or signatures; the page shows nothing else.
 - `vz prep` and `vz assets` write the stylesheet and script. The format's reference: `vz_core::review`; its snapshot `vz_core/tests/fixtures/review/ok.json`.
 
+## The book name links home
+
+Zensical's header shows the book name as plain text, and in the open menu a click on it closes the menu. A book that names a theme `custom_dir` turns the link on in `zensical.toml`:
+
+```toml
+[project.extra]
+vz_home_link = true
+```
+
+`vz prep` then writes `partials/header.html` and `partials/nav.html` under the `custom_dir`: the templates of the Zensical release the kit is tested against, with the name linked to `extra.homepage`, else the first page. The copies the patch starts from are in `vz_cli/templates`; a test fails when the pinned release changes them.
+
 ## Layout
 
 | Crate | What |

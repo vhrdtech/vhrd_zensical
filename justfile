@@ -25,7 +25,7 @@ test-all:
 
 # The Python package's tests (vz_py/tests): uv builds the package with maturin into .venv first
 test-py:
-    uv run --group dev pytest -q
+    uv run --group dev --extra zensical pytest -q
 
 # The code-refs tests against the lowest markdown pyproject.toml declares (markdown>=3.7)
 test-py-oldest-markdown:

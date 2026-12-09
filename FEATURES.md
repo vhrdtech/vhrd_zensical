@@ -28,6 +28,10 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `FRAME-1` frame-check: `vz check` checks the nav against `book_checks.toml`: ramp parts in level order, a level on every page, no page twice, bare `rust` fences within waived counts that only go down, no generated file left unincluded. Successor of wire_weaver's `ww-book check`.
 - ✅ `FRAME-2` figure-check: `vz-figures.css` gives inlined SVG figures classes with light and dark tokens; `vz check` fails a figure a page shows as an image, with a literal colour or font, or inlined without a label, unless `[figure_waivers]` names it (a list that only shrinks); `logos` are exempt.
 
+## THEME - theme overrides
+
+- ✅ `THEME-1` home-link: with `extra.vz_home_link = true`, `vz prep` writes `partials/header.html` and `partials/nav.html` under the theme's `custom_dir`: the pinned Zensical's templates with the book name linked to the home page, in the header and in the open menu. A pytest compares the kit's copies with the installed `zensical_ui`.
+
 ## REVIEW - proofread display
 
 - ✅ `REVIEW-1` proofread-display: the `vhrd_zensical.review` extension reads glossator's book export (`vz_core::review`, format 1; another format or no file shows nothing); a badge `Read 82% · changed since` above the table of contents. Review marks per block, from the export's line runs (per section when the blocks do not line up), with the day on hover. The reader turns them on with the badge or the `r` key, kept in localStorage.

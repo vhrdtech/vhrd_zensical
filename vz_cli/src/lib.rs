@@ -8,6 +8,7 @@ mod assets;
 mod book;
 mod build;
 mod check;
+mod home_link;
 mod prep;
 mod refs;
 mod registry;
