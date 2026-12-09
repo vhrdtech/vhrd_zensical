@@ -65,6 +65,15 @@ def page(md: markdown.Markdown) -> str | None:
     return _context(md)[0]
 
 
+def url(md: markdown.Markdown) -> str | None:
+    """The page's URL from the site's root, from Zensical's rendering context when it renders"""
+    for p in md.preprocessors:
+        value = getattr(getattr(p, "page", None), "url", None)
+        if isinstance(value, str):
+            return value
+    return None
+
+
 def where(md: markdown.Markdown, text: str) -> str:
     """`page:line` of the first line holding `text`"""
     page, docs = _context(md)

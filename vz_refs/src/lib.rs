@@ -8,6 +8,7 @@
 //! - [`sources`]: the sources file, the repositories a book copies pages from, and their workspaces indexed.
 //! - [`glossary`]: glossary terms' links and cards, and the glossary page's entries.
 //! - [`abbreviations`]: the abbreviations file as `abbr` definitions on every page.
+//! - [`casts`]: a page's terminal recording blocks written as figures, the transcript as a `console` fence.
 //! - [`review`]: a page's proofreading badge and its sections' review marks, from the review file.
 //! - [`cards`]: what every card shares: its id, frame and parts, and the [`cards::Render`] the caller brings.
 //! - [`page`]: where on its page a failing reference is written.
@@ -21,6 +22,7 @@
 pub mod abbreviations;
 pub mod assets;
 pub mod cards;
+pub mod casts;
 pub mod code_index;
 pub mod glossary;
 pub mod links;

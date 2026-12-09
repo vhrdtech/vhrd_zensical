@@ -12,7 +12,6 @@ use crate::written::{Did, Written, report};
 use clap::{ArgMatches, Command, FromArgMatches};
 use std::error::Error;
 use std::fmt;
-use std::io::{BufRead, Read};
 use std::path::{Path, PathBuf};
 use vc_ui::{Exit, Paint};
 use vz_core::casts;
@@ -190,25 +189,13 @@ impl Files for BookFiles<'_> {
     }
 }
 
-/// A file's first line without its newline, at most [`casts::HEADER_BYTES_MAX`] bytes and one more: `Ok(None)`
-/// when it is not there
+/// A file's first line without its newline, bounded by [`casts::HEADER_BYTES_MAX`]: `Ok(None)` when it is not there
 fn first_line(path: &Path) -> Result<Option<String>, String> {
-    let file = match std::fs::File::open(path) {
-        Ok(file) => file,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(e.to_string()),
-    };
-    let mut line = Vec::new();
-    std::io::BufReader::new(file)
-        .take(casts::HEADER_BYTES_MAX as u64 + 1)
-        .read_until(b'\n', &mut line)
-        .map_err(|e| e.to_string())?;
-    if line.last() == Some(&b'\n') {
-        line.pop();
+    match vz_refs::read::first_line(path, casts::HEADER_BYTES_MAX as u64) {
+        Ok(line) => Ok(Some(line)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
     }
-    String::from_utf8(line)
-        .map(Some)
-        .map_err(|e| format!("its first line is no UTF-8 text: {e}"))
 }
 
 /// A page's or figure's text: `Ok(None)` when it is not there

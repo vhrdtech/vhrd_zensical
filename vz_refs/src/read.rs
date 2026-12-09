@@ -1,6 +1,6 @@
-//! A book's files read whole, bounded.
+//! A book's files read whole, or by their first line, bounded.
 
-use std::io::Read as _;
+use std::io::{BufRead as _, Read as _};
 use std::path::Path;
 
 /// The text of the file at `path`, at most `bytes_max` bytes
@@ -21,6 +21,24 @@ pub fn text(path: &Path, bytes_max: u64) -> std::io::Result<String> {
         ));
     }
     String::from_utf8(bytes).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+}
+
+/// The first line of the file at `path`, without its newline, at most `bytes_max` bytes and one more, so a caller
+/// sees a longer line as too long
+///
+/// # Errors
+///
+/// The file cannot be read, or its first line is not UTF-8.
+// spirit-level: allow(exact-units-quantity) a byte count passed to take(), next to std's u64 sizes
+pub fn first_line(path: &Path, bytes_max: u64) -> std::io::Result<String> {
+    let mut line = Vec::new();
+    std::io::BufReader::new(std::fs::File::open(path)?)
+        .take(bytes_max.saturating_add(1))
+        .read_until(b'\n', &mut line)?;
+    if line.last() == Some(&b'\n') {
+        line.pop();
+    }
+    String::from_utf8(line).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
 /// A book format's file read and parsed, or why not; its message names the file
