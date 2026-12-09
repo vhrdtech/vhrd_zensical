@@ -32,6 +32,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 ## THEME - theme overrides
 
 - ✅ `THEME-1` home-link: with `extra.vz_home_link = true`, `vz prep` writes `partials/header.html` and `partials/nav.html` under the theme's `custom_dir`: the pinned Zensical's templates with the book name linked to the home page, in the header and in the open menu. A pytest compares the kit's copies with the installed `zensical_ui`.
+- ✅ `THEME-2` search-clear: `vz-search-clear.js` and `.css` add a "clear highlight" button and the Esc key to a page opened from a search result: they remove the marks and `?h=` from the URL in one step. `vz prep` and `vz assets` write them.
 
 ## REVIEW - proofread display
 

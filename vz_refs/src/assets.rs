@@ -1,13 +1,13 @@
-//! The files a book serves beside its pages: the cards' stylesheet and script, the code colours, the review marks'
-//! stylesheet and script, and the figures' stylesheet.
+//! The files a book serves beside its pages: stylesheets and scripts of the cards, code, review marks, figures and
+//! search clear button.
 //!
 //! `vz` writes them into the book's docs folder at every build; they never belong in git. The book registers
 //! them in `zensical.toml`:
 //!
 //! ```toml
 //! [project]
-//! extra_css = ["stylesheets/vz-refs.css", "stylesheets/vz-code.css", "stylesheets/vz-review.css", "stylesheets/vz-figures.css"]
-//! extra_javascript = ["javascripts/vz-refs.js", "javascripts/vz-review.js"]
+//! extra_css = ["stylesheets/vz-refs.css", "stylesheets/vz-code.css", "stylesheets/vz-review.css", "stylesheets/vz-figures.css", "stylesheets/vz-search-clear.css"]
+//! extra_javascript = ["javascripts/vz-refs.js", "javascripts/vz-review.js", "javascripts/vz-search-clear.js"]
 //! ```
 //!
 //! The classes the stylesheet styles are those the cards ([`crate::cards`]) and the Python extensions write: `vz-ref`, `vz-term`, `vz-code`,
@@ -66,14 +66,30 @@ pub const FIGURES_CSS: Asset = Asset {
     text: include_str!("../assets/vz-figures.css"),
 };
 
+/// The button that clears the search highlight: colours from the theme's variables
+pub const SEARCH_CLEAR_CSS: Asset = Asset {
+    path: "stylesheets/vz-search-clear.css",
+    what: "the search clear stylesheet",
+    text: include_str!("../assets/vz-search-clear.css"),
+};
+
+/// The script that clears the search highlight and `?h=` on Esc or a click on its button
+pub const SEARCH_CLEAR_SCRIPT: Asset = Asset {
+    path: "javascripts/vz-search-clear.js",
+    what: "the search clear script",
+    text: include_str!("../assets/vz-search-clear.js"),
+};
+
 /// Every asset, in the order a report lists them
-pub const ALL: [Asset; 6] = [
+pub const ALL: [Asset; 8] = [
     CARD_CSS,
     CARD_SCRIPT,
     CODE_CSS,
     REVIEW_CSS,
     REVIEW_SCRIPT,
     FIGURES_CSS,
+    SEARCH_CLEAR_CSS,
+    SEARCH_CLEAR_SCRIPT,
 ];
 
 #[cfg(test)]
@@ -207,6 +223,12 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_search_clear_stylesheet_styles_the_button_the_script_writes() {
+        assert!(SEARCH_CLEAR_SCRIPT.text.contains("\"vz-search-clear\""));
+        assert!(SEARCH_CLEAR_CSS.text.contains("button.vz-search-clear"));
     }
 
     #[test]

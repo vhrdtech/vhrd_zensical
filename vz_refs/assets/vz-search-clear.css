@@ -1,0 +1,24 @@
+/* vz: the button that clears the search highlight, written by `vz` (do not edit). vz-search-clear.js inserts it at
+   the top of the page only when a search result's words are marked, so it never shows on an ordinary visit. Colours
+   come from the theme's variables, so both schemes work. */
+.md-typeset button.vz-search-clear {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 0.6rem;
+  padding: 0.15em 0.65em;
+  border: 1px solid var(--md-default-fg-color--light);
+  border-radius: 999px;
+  background: none;
+  color: var(--md-default-fg-color--light);
+  font-family: var(--md-text-font);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.md-typeset button.vz-search-clear:hover,
+.md-typeset button.vz-search-clear:focus {
+  border-color: var(--md-accent-fg-color);
+  color: var(--md-accent-fg-color);
+}

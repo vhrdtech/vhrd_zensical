@@ -117,6 +117,16 @@ A figure is an SVG a page shows. It follows the page's light or dark scheme and 
   - an inlined SVG without an `aria-label` on its `<svg>`, or a `<title>` and a `<desc>` inside it.
 - A golden test that draws a figure writes the same classes; the kit's check reads its output like any other figure.
 
+## Search highlight
+
+Zensical's `search.highlight` marks a result's words on the page it opens and leaves `?h=` in the URL, with no way to clear either. The kit adds one: Esc, or a small "clear highlight" button at the top of the page, removes the marks and drops `?h=` in one step, so a reload or a copied link is clean. The button shows only when the page has marks. `vz prep` and `vz assets` write the files; the book adds two lines:
+
+```toml
+[project]
+extra_css = ["stylesheets/vz-search-clear.css"]
+extra_javascript = ["javascripts/vz-search-clear.js"]
+```
+
 ## Proofread display
 
 The review extension shows how much of each page has been proofread, from the book's `glossator book export`:

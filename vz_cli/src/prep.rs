@@ -140,6 +140,8 @@ mod tests {
                 "docs/stylesheets/vz-review.css",
                 "docs/javascripts/vz-review.js",
                 "docs/stylesheets/vz-figures.css",
+                "docs/stylesheets/vz-search-clear.css",
+                "docs/javascripts/vz-search-clear.js",
                 "overrides/partials/vz-stamp.html",
                 "docs/javascripts/vz-stamp-age.js",
             ]
@@ -167,6 +169,8 @@ mod tests {
                 "docs/stylesheets/vz-review.css",
                 "docs/javascripts/vz-review.js",
                 "docs/stylesheets/vz-figures.css",
+                "docs/stylesheets/vz-search-clear.css",
+                "docs/javascripts/vz-search-clear.js",
             ]
         );
         std::fs::remove_dir_all(&dir).unwrap();
