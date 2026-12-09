@@ -44,3 +44,8 @@
 /* Shell sessions (the vz-console lexer): the command, its subcommands, its flags */
 .md-typeset .language-console.highlight .nf { font-weight: 600; }
 .md-typeset .language-console.highlight .nt { color: var(--vz-code-type); }
+
+/* Command help (the vz-help lexer): headings bold, subcommands as in a shell session */
+.md-typeset .language-help.highlight :is(.gh, .gu) { font-weight: 600; }
+.md-typeset .language-help.highlight .nt { color: var(--vz-code-type); }
+.md-typeset .language-help.highlight .nf { font-weight: 600; }

@@ -10,6 +10,8 @@
   marks beside its sections that the reader turns on with a button or the ``r`` key.
 - ``vhrd_zensical.shell``: the ``console`` fence's lexer (alias ``vz-console``): commands, subcommands and flags in
   their own colours.
+- ``vhrd_zensical.help``: the ``help`` fence's lexer (alias ``vz-help``): a command's ``--help`` in clap's layout, the
+  usage line, headings, flags and placeholders marked.
 - ``vhrd_zensical.rust``: the ``rust`` fence's lexer (alias ``vz-rust``): every macro call marked, not only the
   standard ones.
 

@@ -30,9 +30,10 @@ Repository = "https://github.com/vhrdtech/vhrd_zensical"
 [project.scripts]
 vz = "vhrd_zensical._vz:main"
 
-# The lexers of the `console` and `rust` fences, found by Pygments under the aliases `vz-console` and `vz-rust`
+# The lexers of the `console`, `help` and `rust` fences, found by Pygments under the aliases `vz-console`, `vz-help` and `vz-rust`
 [project.entry-points."pygments.lexers"]
 vz-console = "vhrd_zensical.shell:ConsoleLexer"
+vz-help = "vhrd_zensical.help:HelpLexer"
 vz-rust = "vhrd_zensical.rust:RustLexer"
 
 [dependency-groups]

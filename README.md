@@ -158,6 +158,15 @@ book:
 - The file holds only counts, states and a day, never names, keys or signatures; the page shows nothing else.
 - `vz prep` and `vz assets` write the stylesheet and script. The format's reference: `vz_core::review`; its snapshot `vz_core/tests/fixtures/review/ok.json`.
 
+## Command help
+
+A command's `--help` in clap's layout is a `help` fence. `vz-help` marks the usage line, the section headings, the flags, subcommands and placeholders, and the `[env: X=]`, `[default: x]` and `[possible values: a, b]` notes. Map the fence in `zensical.toml`:
+
+```toml
+[project.markdown_extensions.pymdownx.highlight]
+extend_pygments_lang = [{ name = "help", lang = "vz-help" }]
+```
+
 ## The book name links home
 
 Zensical's header shows the book name as plain text, and in the open menu a click on it closes the menu. A book that names a theme `custom_dir` turns the link on in `zensical.toml`:

@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Pygments lexer `vz-help` for a command's `--help` text in clap's layout (LEX-3).
+
 ## [0.6.0] - 2026-12-09
 
 ### Added
