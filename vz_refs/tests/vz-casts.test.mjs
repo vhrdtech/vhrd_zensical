@@ -38,7 +38,7 @@ function element(tag, attrs = {}) {
 
 // A page at `href` with `casts` recording figures. `wide`, `calm`: the media queries' answers. `document$`: instant
 // navigation's page stream. `currentScript`: false for a script the browser does not name as current.
-function page({ href = "https://x.test/book/power/", casts = 1, wide = true, calm = false, instant = false, observer = true, currentScript = true } = {}) {
+function page({ href = "https://x.test/book/power/", casts = 1, font = ' "Roboto Mono", monospace ', wide = true, calm = false, instant = false, observer = true, currentScript = true } = {}) {
   const figures = Array.from({ length: casts }, (_, i) => {
     const f = element("figure", { "data-vz-cast": `../casts/run${i}.cast` });
     f.transcript = element("div", { class: "vz-cast-transcript" });
@@ -54,6 +54,7 @@ function page({ href = "https://x.test/book/power/", casts = 1, wide = true, cal
   const media = { "(min-width: 40rem)": wide, "(prefers-reduced-motion: reduce)": calm };
   const window = {
     matchMedia: (q) => ({ matches: media[q] ?? false }),
+    getComputedStyle: () => ({ getPropertyValue: (n) => (n === "--md-code-font-family" ? font : "") }),
   };
   if (observer) {
     window.IntersectionObserver = class {
@@ -117,7 +118,10 @@ test("in view on a wide screen, the player loads once and replaces the transcrip
   assert.equal(p.created.length, 2);
   const [first] = p.created;
   assert.equal(first.src, "https://x.test/book/casts/run0.cast");
-  assert.deepEqual({ ...first.opts }, { theme: "vz", fit: "width", autoPlay: true, loop: true, idleTimeLimit: 2 });
+  assert.deepEqual({ ...first.opts }, {
+    theme: "vz", fit: "width", autoPlay: true, loop: true, idleTimeLimit: 2,
+    terminalFontFamily: '"Roboto Mono", monospace',
+  });
   assert.equal(first.mount.className, "vz-cast-player");
   assert.equal(p.figures[0].children[0], first.mount, "the player goes first in the figure");
   assert.equal(p.figures[0].transcript.hidden, true);
@@ -176,4 +180,11 @@ test("instant navigation's next page is scanned, and a figure already seen is no
   p.see();
   await p.loadPlayer();
   assert.equal(p.created.length, 2);
+});
+
+test("a page without a code font variable leaves the player's own font", async () => {
+  const p = page({ font: "" });
+  p.see();
+  await p.loadPlayer();
+  assert.equal("terminalFontFamily" in p.created[0].opts, false);
 });
