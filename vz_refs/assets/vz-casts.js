@@ -11,6 +11,9 @@
   var PLAYER = "vz-asciinema-player.js";
   var PLAYER_CSS = "../stylesheets/vz-asciinema-player.css";
   var OPTIONS = { theme: "vz", fit: "width", autoPlay: true, loop: true, idleTimeLimit: 2 };
+  // The player measures its cells with the font it is given, and it reads that font outside .vz-cast, where the
+  // page's code font is not set: left alone it measures one font and draws another, and a wide line is clipped.
+  var FONT_VAR = "--md-code-font-family";
 
   var self = document.currentScript;
   var here = self && self.src ? self.src : "";
@@ -46,6 +49,15 @@
     return loading;
   }
 
+  function options(mount) {
+    var out = {};
+    for (var key in OPTIONS) out[key] = OPTIONS[key];
+    var font = "";
+    if (typeof window.getComputedStyle === "function") font = window.getComputedStyle(mount).getPropertyValue(FONT_VAR).trim();
+    if (font) out.terminalFontFamily = font;
+    return out;
+  }
+
   function play(figure) {
     var cast = figure.getAttribute("data-vz-cast-url");
     player().then(
@@ -54,7 +66,7 @@
         var mount = document.createElement("div");
         mount.className = "vz-cast-player";
         figure.insertBefore(mount, figure.firstChild);
-        ap.create(cast, mount, OPTIONS);
+        ap.create(cast, mount, options(mount));
         var transcript = figure.querySelector(".vz-cast-transcript");
         if (transcript) transcript.hidden = true;
         figure.classList.add("vz-cast-live");
