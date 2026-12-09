@@ -34,7 +34,7 @@ test-py-oldest-markdown:
 # The cards' and the review marks' scripts on a fake page with node (vz_refs/tests/*.test.mjs); without node it
 # says it skipped
 test-js:
-    if command -v node >/dev/null; then node --test vz_refs/tests/vz-refs.test.mjs vz_refs/tests/vz-review.test.mjs vz_refs/tests/vz-search-clear.test.mjs; else echo "skipped: node missing, vz_refs/tests/*.test.mjs not run" >&2; fi
+    if command -v node >/dev/null; then node --test vz_refs/tests/vz-refs.test.mjs vz_refs/tests/vz-review.test.mjs vz_refs/tests/vz-search-clear.test.mjs vz_refs/tests/vz-casts.test.mjs; else echo "skipped: node missing, vz_refs/tests/*.test.mjs not run" >&2; fi
 
 # Format, clippy, the docs, spl at the small-workspace tier
 lint:

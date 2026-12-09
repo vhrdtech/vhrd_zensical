@@ -1,5 +1,6 @@
 //! `vz assets`: writes the cards' stylesheet and script, the code colours, the review marks' stylesheet and
-//! script and the figures' stylesheet into the book's docs folder, at their default paths. `vz refs` writes the first two itself, for a book
+//! script, the figures' stylesheet, the search clear button's and the terminal recordings' stylesheet and script
+//! with the asciinema-player into the book's docs folder, at their default paths. `vz refs` writes the first two itself, for a book
 //! that turns on the glossary or the code links; this command writes every asset the kit ships, unconditionally.
 
 use crate::book::Book;
@@ -23,7 +24,7 @@ struct Args {
 pub(crate) fn command() -> Command {
     <Args as clap::Args>::augment_args(
         Command::new("assets")
-            .about("Write the kit's stylesheets and scripts: cards, code colours, review marks, figures")
+            .about("Write the kit's stylesheets and scripts: cards, code colours, review marks, figures, recordings")
             .display_order(30),
     )
     .after_help("Examples:\n  vz assets\n  vz assets --check")

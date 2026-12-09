@@ -1,14 +1,17 @@
-//! The files a book serves beside its pages: stylesheets and scripts of the cards, code, review marks, figures and
-//! search clear button.
+//! The files a book serves beside its pages: stylesheets and scripts of the cards, code, review marks, figures,
+//! search clear button and terminal recordings, with the asciinema-player the recordings' script loads.
 //!
 //! `vz` writes them into the book's docs folder at every build; they never belong in git. The book registers
 //! them in `zensical.toml`:
 //!
 //! ```toml
 //! [project]
-//! extra_css = ["stylesheets/vz-refs.css", "stylesheets/vz-code.css", "stylesheets/vz-review.css", "stylesheets/vz-figures.css", "stylesheets/vz-search-clear.css"]
-//! extra_javascript = ["javascripts/vz-refs.js", "javascripts/vz-review.js", "javascripts/vz-search-clear.js"]
+//! extra_css = ["stylesheets/vz-refs.css", "stylesheets/vz-code.css", "stylesheets/vz-review.css", "stylesheets/vz-figures.css", "stylesheets/vz-search-clear.css", "stylesheets/vz-casts.css"]
+//! extra_javascript = ["javascripts/vz-refs.js", "javascripts/vz-review.js", "javascripts/vz-search-clear.js", "javascripts/vz-casts.js"]
 //! ```
+//!
+//! The player's script, stylesheet and licence ([`PLAYER_SCRIPT`], [`PLAYER_CSS`], [`PLAYER_LICENSE`]) are not
+//! registered: the recordings' script loads the first two on a page that plays a recording.
 //!
 //! The classes the stylesheet styles are those the cards ([`crate::cards`]) and the Python extensions write: `vz-ref`, `vz-term`, `vz-code`,
 //! `vz-file`, `vz-cards`, `vz-card` and its parts, `vz-gloss`; a reference names its card in `data-vz-card`.
@@ -80,8 +83,55 @@ pub const SEARCH_CLEAR_SCRIPT: Asset = Asset {
     text: include_str!("../assets/vz-search-clear.js"),
 };
 
+/// The terminal recordings' stylesheet: the figure, and the player's colours from the page's code colours
+pub const CASTS_CSS: Asset = Asset {
+    path: "stylesheets/vz-casts.css",
+    what: "the recordings' stylesheet",
+    text: include_str!("../assets/vz-casts.css"),
+};
+
+/// The script that swaps the player in for a recording's transcript once it comes into view
+pub const CASTS_SCRIPT: Asset = Asset {
+    path: "javascripts/vz-casts.js",
+    what: "the recordings' script",
+    text: include_str!("../assets/vz-casts.js"),
+};
+
+/// The asciinema-player release the kit vendors (`assets/asciinema-player`, Apache-2.0)
+pub const PLAYER_VERSION: &str = "3.18.0";
+
+/// The asciinema-player's script, its npm package's `dist/bundle/asciinema-player.min.js`
+pub const PLAYER_SCRIPT: Asset = Asset {
+    path: "javascripts/vz-asciinema-player.js",
+    what: "the asciinema-player's script",
+    text: concat!(
+        "/* vz: asciinema-player 3.18.0 (Apache-2.0, vz-asciinema-player.LICENSE.txt), written by `vz` (do not edit) */\n",
+        include_str!("../assets/asciinema-player/asciinema-player.min.js")
+    ),
+};
+
+/// The asciinema-player's stylesheet, its npm package's `dist/bundle/asciinema-player.css`
+pub const PLAYER_CSS: Asset = Asset {
+    path: "stylesheets/vz-asciinema-player.css",
+    what: "the asciinema-player's stylesheet",
+    text: concat!(
+        "/* vz: asciinema-player 3.18.0 (Apache-2.0, ../javascripts/vz-asciinema-player.LICENSE.txt), written by `vz` (do not edit) */\n",
+        include_str!("../assets/asciinema-player/asciinema-player.css")
+    ),
+};
+
+/// The asciinema-player's licence, served beside its script
+pub const PLAYER_LICENSE: Asset = Asset {
+    path: "javascripts/vz-asciinema-player.LICENSE.txt",
+    what: "the asciinema-player's licence",
+    text: concat!(
+        "vz: the licence of asciinema-player 3.18.0 (vz-asciinema-player.js and .css), written by `vz` (do not edit)\n\n",
+        include_str!("../assets/asciinema-player/LICENSE")
+    ),
+};
+
 /// Every asset, in the order a report lists them
-pub const ALL: [Asset; 8] = [
+pub const ALL: [Asset; 13] = [
     CARD_CSS,
     CARD_SCRIPT,
     CODE_CSS,
@@ -90,6 +140,11 @@ pub const ALL: [Asset; 8] = [
     FIGURES_CSS,
     SEARCH_CLEAR_CSS,
     SEARCH_CLEAR_SCRIPT,
+    CASTS_CSS,
+    CASTS_SCRIPT,
+    PLAYER_SCRIPT,
+    PLAYER_CSS,
+    PLAYER_LICENSE,
 ];
 
 #[cfg(test)]
@@ -229,6 +284,47 @@ mod tests {
     fn the_search_clear_stylesheet_styles_the_button_the_script_writes() {
         assert!(SEARCH_CLEAR_SCRIPT.text.contains("\"vz-search-clear\""));
         assert!(SEARCH_CLEAR_CSS.text.contains("button.vz-search-clear"));
+    }
+
+    #[test]
+    fn the_recordings_script_loads_the_player_it_names() {
+        let script = CASTS_SCRIPT.text;
+        for name in [
+            "\"vz-asciinema-player.js\"",
+            "\"../stylesheets/vz-asciinema-player.css\"",
+            "figure.vz-cast[data-vz-cast]",
+            ".vz-cast-transcript",
+            "\"vz-cast-player\"",
+            "theme: \"vz\"",
+        ] {
+            assert!(script.contains(name), "the script lacks {name}");
+        }
+        let dir = |a: &Asset| a.path.rsplit_once('/').map(|(d, _)| d.to_owned());
+        assert_eq!(dir(&PLAYER_SCRIPT), dir(&CASTS_SCRIPT));
+        assert!(PLAYER_SCRIPT.path.ends_with("/vz-asciinema-player.js"));
+        assert_eq!(PLAYER_CSS.path, "stylesheets/vz-asciinema-player.css");
+        assert!(PLAYER_SCRIPT.text.contains("var AsciinemaPlayer="));
+        for a in [PLAYER_SCRIPT, PLAYER_CSS, PLAYER_LICENSE] {
+            let first = a.text.lines().next().unwrap_or_default();
+            assert!(first.contains(PLAYER_VERSION), "{}: {first}", a.path);
+        }
+        assert!(PLAYER_LICENSE.text.contains("Apache License"));
+        for rule in [
+            "[data-md-color-scheme=\"default\"]",
+            "[data-md-color-scheme=\"slate\"]",
+            ".vz-cast .ap-player",
+            "figure.vz-cast",
+            ".vz-cast-player",
+        ] {
+            assert!(CASTS_CSS.text.contains(rule), "the stylesheet lacks {rule}");
+        }
+        for i in 0..16 {
+            assert!(
+                CASTS_CSS
+                    .text
+                    .contains(&format!("--term-color-{i}: var(--vz-cast-{i});"))
+            );
+        }
     }
 
     #[test]

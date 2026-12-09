@@ -142,6 +142,11 @@ mod tests {
                 "docs/stylesheets/vz-figures.css",
                 "docs/stylesheets/vz-search-clear.css",
                 "docs/javascripts/vz-search-clear.js",
+                "docs/stylesheets/vz-casts.css",
+                "docs/javascripts/vz-casts.js",
+                "docs/javascripts/vz-asciinema-player.js",
+                "docs/stylesheets/vz-asciinema-player.css",
+                "docs/javascripts/vz-asciinema-player.LICENSE.txt",
                 "overrides/partials/vz-stamp.html",
                 "docs/javascripts/vz-stamp-age.js",
             ]
@@ -171,6 +176,11 @@ mod tests {
                 "docs/stylesheets/vz-figures.css",
                 "docs/stylesheets/vz-search-clear.css",
                 "docs/javascripts/vz-search-clear.js",
+                "docs/stylesheets/vz-casts.css",
+                "docs/javascripts/vz-casts.js",
+                "docs/javascripts/vz-asciinema-player.js",
+                "docs/stylesheets/vz-asciinema-player.css",
+                "docs/javascripts/vz-asciinema-player.LICENSE.txt",
             ]
         );
         std::fs::remove_dir_all(&dir).unwrap();

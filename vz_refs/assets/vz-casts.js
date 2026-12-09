@@ -1,0 +1,95 @@
+// vz: plays a page's terminal recordings in place of their transcripts, written by `vz` (do not edit). A recording
+// is a `figure.vz-cast` whose `data-vz-cast` names its asciicast file; its transcript, `.vz-cast-transcript`, is
+// what the page shows. Once the figure comes within 200px of the view, on a screen 40rem or wider, without
+// reduced motion, the script loads the self-hosted asciinema-player beside it (vz-asciinema-player.js and .css,
+// loaded once per page) and swaps the player in for the transcript: autoplaying, looping, idle time cut to 2 s.
+// A narrow screen, reduced motion, no JavaScript or a player that fails to load keep the transcript. Pages that
+// instant navigation loads later are scanned too.
+(function () {
+  var WIDE = "(min-width: 40rem)";
+  var CALM = "(prefers-reduced-motion: reduce)";
+  var PLAYER = "vz-asciinema-player.js";
+  var PLAYER_CSS = "../stylesheets/vz-asciinema-player.css";
+  var OPTIONS = { theme: "vz", fit: "width", autoPlay: true, loop: true, idleTimeLimit: 2 };
+
+  var self = document.currentScript;
+  var here = self && self.src ? self.src : "";
+  if (!here && typeof document.querySelector === "function") {
+    var tag = document.querySelector('script[src*="vz-casts.js"]');
+    here = tag ? tag.src : "";
+  }
+  var loading = null;
+  var observer = null;
+
+  function matches(query) {
+    return typeof window.matchMedia === "function" && window.matchMedia(query).matches;
+  }
+
+  // The player's global, loading its script and stylesheet the first time
+  function player() {
+    if (loading) return loading;
+    loading = new Promise(function (resolve, reject) {
+      if (window.AsciinemaPlayer) return resolve(window.AsciinemaPlayer);
+      var link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = new URL(PLAYER_CSS, here).href;
+      document.head.appendChild(link);
+      var script = document.createElement("script");
+      script.src = new URL(PLAYER, here).href;
+      script.onload = function () {
+        if (window.AsciinemaPlayer) resolve(window.AsciinemaPlayer);
+        else reject(new Error("no AsciinemaPlayer"));
+      };
+      script.onerror = reject;
+      document.body.appendChild(script);
+    });
+    return loading;
+  }
+
+  function play(figure) {
+    var cast = figure.getAttribute("data-vz-cast-url");
+    player().then(
+      function (ap) {
+        if (figure.querySelector(".vz-cast-player")) return;
+        var mount = document.createElement("div");
+        mount.className = "vz-cast-player";
+        figure.insertBefore(mount, figure.firstChild);
+        ap.create(cast, mount, OPTIONS);
+        var transcript = figure.querySelector(".vz-cast-transcript");
+        if (transcript) transcript.hidden = true;
+        figure.classList.add("vz-cast-live");
+      },
+      function () {
+        // the player did not load: the transcript stays
+      }
+    );
+  }
+
+  function seen(entries) {
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      // a narrow screen keeps watching: the figure plays once the window is wide enough and it comes back in view
+      if (!e.isIntersecting || !matches(WIDE)) continue;
+      observer.unobserve(e.target);
+      play(e.target);
+    }
+  }
+
+  function scan() {
+    if (typeof window.IntersectionObserver !== "function" || !here || matches(CALM)) return;
+    var figures = document.querySelectorAll("figure.vz-cast[data-vz-cast]");
+    if (figures.length === 0) return;
+    if (!observer) observer = new window.IntersectionObserver(seen, { rootMargin: "200px" });
+    for (var i = 0; i < figures.length; i++) {
+      var figure = figures[i];
+      if (figure.getAttribute("data-vz-cast-url")) continue;
+      figure.setAttribute("data-vz-cast-url", new URL(figure.getAttribute("data-vz-cast"), document.baseURI).href);
+      observer.observe(figure);
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scan);
+  else scan();
+  // instant navigation: each page it loads; a figure already seen is skipped
+  if (window.document$ && typeof window.document$.subscribe === "function") window.document$.subscribe(scan);
+})();
