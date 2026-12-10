@@ -236,7 +236,16 @@ site_url = "https://books.example/demo/"
 vz_social = { image = "assets/images/social.jpg", twitter_image = "assets/images/social.png", alt = "The demo book" }
 ```
 
-`image` and `alt` are required, `twitter_image` is optional (the `.jpg` is used without it). Paths are relative to the docs folder. `vz prep` writes `main.html` under the `custom_dir` (gitignore it like the other generated overrides). Its `extrahead` block adds `og:title` (page title and site name), `og:description` (the page's `description:` front matter, else `site_description`), `og:url`, `og:type`, `og:site_name`, `og:locale`, `og:image` with `secure_url`, `type`, `width`, `height` and `alt`, and `twitter:card` and `twitter:image`. Addresses are absolute from `site_url` and end in `?v=` and the first digits of the image's hash, so a changed image gets a new address.
+`image` and `alt` are required, `twitter_image` is optional (the `.jpg` is used without it). Paths are relative to the docs folder. `vz prep` writes the tags as `partials/vz-social.html` under the `custom_dir` (gitignore it like the other generated overrides). The partial adds `og:title` (page title and site name), `og:description` (the page's `description:` front matter, else `site_description`), `og:url`, `og:type`, `og:site_name`, `og:locale`, `og:image` with `secure_url`, `type`, `width`, `height` and `alt`, and `twitter:card` and `twitter:image`. Addresses are absolute from `site_url` and end in `?v=` and the first digits of the image's hash, so a changed image gets a new address.
+
+A book without a `main.html` gets one from `vz prep` that includes the partial; it carries a `vz-generated:social` marker, which lets a later run rewrite it. A book with its own `main.html` (a level badge, say) is never touched: add the line to its `extrahead` block, and `vz check` fails with that line until it is there.
+
+```jinja
+{% block extrahead %}
+  {{ super() }}
+  {% include "partials/vz-social.html" %}
+{% endblock %}
+```
 
 `vz check` fails when `vz_social` is set without `site_url`, when an image is missing, or when it is not exactly 1200 × 627 px. That is 1.91:1; 1200 × 630 is just under it and drops LinkedIn to its small thumbnail.
 

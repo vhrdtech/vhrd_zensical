@@ -36,7 +36,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 
 ## SOCIAL - link previews
 
-- ✅ `SOCIAL-1` link-previews: with `extra.vz_social`, `vz prep` writes `main.html` under the theme's `custom_dir`: Open Graph and Twitter card tags with the site image, absolute from `site_url`, `?v=` from the image's hash. `vz check` fails a missing `site_url`, a missing image or one not 1200 × 627 px. A pytest reads the tags of a built test book.
+- ✅ `SOCIAL-1` link-previews: with `extra.vz_social`, `vz prep` writes `partials/vz-social.html` under the theme's `custom_dir`, and a marked `main.html` including it only when the book has none: Open Graph and Twitter card tags with the site image, absolute from `site_url`, `?v=` from the image's hash. `vz check` fails a missing `site_url`, a missing image or one not 1200 × 627 px, or a book's own `main.html` without the include. A pytest reads the tags of a built test book.
 
 ## REVIEW - proofread display
 

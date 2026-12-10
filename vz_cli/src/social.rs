@@ -1,9 +1,12 @@
 //! Link previews: Open Graph and Twitter card tags with a site image (SOCIAL-1).
 //!
-//! A book that sets `extra.vz_social` gets a theme override from `vz prep`: `main.html` under the theme's
-//! `custom_dir`, whose `extrahead` block adds the tags. The image's address carries `?v=` and the first digits of
+//! A book that sets `extra.vz_social` gets the tags from `vz prep` as a partial under the theme's `custom_dir`:
+//! `partials/vz-social.html`. A book without a `main.html` gets one that includes it, marked as written by the kit
+//! so a later run may rewrite it; a book's own `main.html` is never touched and must include the partial itself
+//! in its `extrahead` block. The image's address carries `?v=` and the first digits of
 //! the file's SHA-1, so a changed image gets a new address and the platforms' caches fetch it again. `vz check`
-//! fails a setting that cannot work: no `site_url`, a missing image, or one that is not 1200 × 627 px.
+//! fails a setting that cannot work: no `site_url`, a missing image, one that is not 1200 × 627 px, or a own
+//! `main.html` that does not include the partial.
 
 use crate::book::{Book, Social};
 use crate::written::{Written, write_checked};
@@ -21,8 +24,20 @@ const IMAGE_BYTES_MAX: u64 = 8 * 1024 * 1024;
 /// Hex digits of the content hash in `?v=`
 const HASH_DIGITS: usize = 8;
 
-/// The override's template: `@name@` is filled in by `vz prep`, the rest is Jinja
+/// The partial's template: `@name@` is filled in by `vz prep`, the rest is Jinja
 const TEMPLATE: &str = include_str!("../templates/social.html");
+
+/// The `main.html` the kit writes when the book has none; `@marker@` is [`MARKER`]
+const MAIN_TEMPLATE: &str = include_str!("../templates/social_main.html");
+
+/// Where the partial goes under the theme's `custom_dir`
+const PARTIAL: &str = "partials/vz-social.html";
+
+/// What the kit's own `main.html` carries, so a later run knows it may rewrite it
+const MARKER: &str = "vz-generated:social";
+
+/// The line a book's own `main.html` needs in its `extrahead` block
+const INCLUDE: &str = "{% include \"partials/vz-social.html\" %}";
 
 /// A social image on disk
 #[derive(Debug, PartialEq, Eq)]
@@ -164,7 +179,7 @@ fn attr(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// The override's text for `book`
+/// The partial's text for `book`
 fn render(book: &Book) -> Result<Option<String>, SocialError> {
     let Some((social, rel, alt)) = setting(book)? else {
         return Ok(None);
@@ -186,23 +201,40 @@ fn render(book: &Book) -> Result<Option<String>, SocialError> {
     ))
 }
 
-/// Writes (or, with `check`, compares) `main.html` when the book turns link previews on; nothing otherwise
+/// Writes (or, with `check`, compares) the partial and, when the book has no `main.html` of its own, the kit's
+/// `main.html`; nothing when the book does not turn link previews on
 ///
 /// # Errors
 ///
-/// The setting lacks a key, the book has no `site_url` or theme `custom_dir`, an image does not read, or the
+/// The setting lacks a key, the book has no `site_url` or theme `custom_dir`, an image does not read, or a
 /// file cannot be written.
 pub(crate) fn write(book: &Book, check: bool) -> Result<Vec<Written>, Box<dyn Error>> {
     let Some(text) = render(book)? else {
         return Ok(Vec::new());
     };
-    let path = book.custom("main.html").ok_or(SocialError::NoCustomDir)?;
-    Ok(vec![write_checked(
-        &path,
+    let partial = book.custom(PARTIAL).ok_or(SocialError::NoCustomDir)?;
+    let mut out = vec![write_checked(
+        &partial,
         &text,
         "the link previews' tags".to_owned(),
         check,
-    )?])
+    )?];
+    let main = book.custom("main.html").ok_or(SocialError::NoCustomDir)?;
+    if main.exists() && !is_ours(&main) {
+        return Ok(out);
+    }
+    out.push(write_checked(
+        &main,
+        &MAIN_TEMPLATE.replace("@marker@", MARKER),
+        "includes the link previews' tags".to_owned(),
+        check,
+    )?);
+    Ok(out)
+}
+
+/// Whether the kit wrote `main.html`
+fn is_ours(main: &Path) -> bool {
+    std::fs::read_to_string(main).is_ok_and(|t| t.contains(MARKER))
 }
 
 /// What keeps the book's link previews from working, one line each; none when the book does not turn them on
@@ -223,7 +255,21 @@ pub(crate) fn problems(book: &Book) -> Vec<String> {
     for rel in [&social.image, &social.twitter_image].into_iter().flatten() {
         out.extend(size_problem(&book.docs(rel), rel));
     }
+    out.extend(include_problem(book));
     out
+}
+
+/// The book's own `main.html` lacks the partial: the line to add, as one line
+fn include_problem(book: &Book) -> Option<String> {
+    let main = book.custom("main.html")?;
+    let text = std::fs::read_to_string(&main).ok()?;
+    if text.contains(MARKER) || text.contains(PARTIAL) {
+        return None;
+    }
+    Some(format!(
+        "{}: the book's own main.html does not include the link previews' tags: add `{INCLUDE}` to its `extrahead` block, after `{{{{ super() }}}}`",
+        main.display()
+    ))
 }
 
 /// A missing, unreadable or wrongly sized image, as one line
@@ -295,6 +341,53 @@ mod tests {
     }
 
     const FULL: &str = "site_url = \"https://x.org/b/\"\n[project.theme]\ncustom_dir = \"overrides\"\n[project.extra]\nvz_social = { image = \"img/s.jpg\", twitter_image = \"img/s.png\", alt = \"A \\\"box\\\"\" }\n";
+
+    /// Runs `write` on a book with `main` as its own `main.html` (none when `None`)
+    fn written(name: &str, main: Option<&str>) -> (Book, Vec<Written>) {
+        let book = book(name, FULL, (1200, 627));
+        if let Some(m) = main {
+            std::fs::create_dir_all(book.root.join("overrides")).unwrap();
+            std::fs::write(book.root.join("overrides/main.html"), m).unwrap();
+        }
+        let w = write(&book, false).unwrap();
+        (book, w)
+    }
+
+    #[test]
+    fn a_book_without_main_html_gets_a_marked_one_and_the_partial() {
+        let (book, w) = written("nomain", None);
+        assert_eq!(w.len(), 2);
+        let main = std::fs::read_to_string(book.root.join("overrides/main.html")).unwrap();
+        assert!(main.contains(MARKER) && main.contains(PARTIAL), "{main}");
+        assert!(book.root.join("overrides").join(PARTIAL).is_file());
+        assert_eq!(problems(&book), Vec::<String>::new());
+        // a second run rewrites the marked file
+        std::fs::write(
+            book.root.join("overrides/main.html"),
+            format!("{MARKER} old"),
+        )
+        .unwrap();
+        assert_eq!(
+            write(&book, false).unwrap()[1].did,
+            crate::written::Did::Wrote
+        );
+    }
+
+    #[test]
+    fn a_books_own_main_html_is_never_written() {
+        let own = "{% extends \"base.html\" %}{% block content %}badge{% endblock %}";
+        let (book, w) = written("ownmain", Some(own));
+        assert_eq!(w.len(), 1);
+        let main = std::fs::read_to_string(book.root.join("overrides/main.html")).unwrap();
+        assert_eq!(main, own);
+        let p = problems(&book);
+        assert_eq!(p.len(), 1);
+        assert!(p[0].contains(INCLUDE), "{p:?}");
+        let with =
+            format!("{own}{{% block extrahead %}}{{{{ super() }}}}{INCLUDE}{{% endblock %}}");
+        std::fs::write(book.root.join("overrides/main.html"), with).unwrap();
+        assert_eq!(problems(&book), Vec::<String>::new());
+    }
 
     #[test]
     fn the_tags_carry_absolute_versioned_addresses() {

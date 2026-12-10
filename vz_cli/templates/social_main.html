@@ -1,0 +1,6 @@
+{#- @marker@ Written by `vz prep` (extra.vz_social); `vz prep` rewrites it. To use your own main.html, delete this one. -#}
+{% extends "base.html" %}
+{% block extrahead %}
+  {{ super() }}
+  {% include "partials/vz-social.html" %}
+{% endblock %}

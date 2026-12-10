@@ -1,7 +1,4 @@
 {#- Written by `vz prep` (extra.vz_social): link previews' tags. Do not edit. -#}
-{% extends "base.html" %}
-{% block extrahead %}
-  {{ super() }}
   {%- if page and page.meta and page.meta.title %}{% set vz_title = page.meta.title ~ " - " ~ config.site_name %}
   {%- elif page and page.title and not page.is_homepage %}{% set vz_title = (page.title | striptags) ~ " - " ~ config.site_name %}
   {%- else %}{% set vz_title = config.site_name %}{% endif %}
@@ -25,4 +22,3 @@
   <meta property="og:image:alt" content="@alt@">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="@twitter_image@">
-{% endblock %}
