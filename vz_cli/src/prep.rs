@@ -1,7 +1,7 @@
 //! `vz prep`: everything a book's `zensical.toml` settings ask for, in one step: the glossary check and code
 //! index and the cards' files when the book turns them on (`vz refs`'s job), every asset the kit ships (`vz
 //! assets`'s), the footer build stamp when the book names a theme `custom_dir` (`vz stamp`'s), and the book name's home link
-//! when `extra.vz_home_link` is on (`home_link`'s). `vz build`
+//! when `extra.vz_home_link` is on (`home_link`'s), and the link previews' tags when `extra.vz_social` is set (`social`'s). `vz build`
 //! and `vz serve` run this first, always writing (never `--check`).
 
 use crate::book::Book;
@@ -94,6 +94,7 @@ pub(crate) fn prep(
         out.extend(crate::stamp::write_stamp(root, &book, name, check)?);
     }
     out.extend(crate::home_link::write(&book, check)?);
+    out.extend(crate::social::write(&book, check)?);
     Ok(out)
 }
 

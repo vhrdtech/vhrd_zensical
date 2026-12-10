@@ -34,6 +34,10 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `THEME-1` home-link: with `extra.vz_home_link = true`, `vz prep` writes `partials/header.html` and `partials/nav.html` under the theme's `custom_dir`: the pinned Zensical's templates with the book name linked to the home page, in the header and in the open menu. A pytest compares the kit's copies with the installed `zensical_ui`.
 - ✅ `THEME-2` search-clear: `vz-search-clear.js` and `.css` add a "clear highlight" button and the Esc key to a page opened from a search result: they remove the marks and `?h=` from the URL in one step. `vz prep` and `vz assets` write them.
 
+## SOCIAL - link previews
+
+- ✅ `SOCIAL-1` link-previews: with `extra.vz_social`, `vz prep` writes `main.html` under the theme's `custom_dir`: Open Graph and Twitter card tags with the site image, absolute from `site_url`, `?v=` from the image's hash. `vz check` fails a missing `site_url`, a missing image or one not 1200 × 627 px. A pytest reads the tags of a built test book.
+
 ## REVIEW - proofread display
 
 - ✅ `REVIEW-1` proofread-display: the `vhrd_zensical.review` extension reads glossator's book export (`vz_core::review`, format 1; another format or no file shows nothing); a badge `Read 82% · changed since` above the table of contents. Review marks per block, from the export's line runs (per section when the blocks do not line up), with the day on hover. The reader turns them on with the badge or the `r` key, kept in localStorage.

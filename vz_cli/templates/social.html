@@ -1,0 +1,28 @@
+{#- Written by `vz prep` (extra.vz_social): link previews' tags. Do not edit. -#}
+{% extends "base.html" %}
+{% block extrahead %}
+  {{ super() }}
+  {%- if page and page.meta and page.meta.title %}{% set vz_title = page.meta.title ~ " - " ~ config.site_name %}
+  {%- elif page and page.title and not page.is_homepage %}{% set vz_title = (page.title | striptags) ~ " - " ~ config.site_name %}
+  {%- else %}{% set vz_title = config.site_name %}{% endif %}
+  <meta property="og:title" content="{{ vz_title | e }}">
+  {%- if page and page.meta and page.meta.description %}
+  <meta property="og:description" content="{{ page.meta.description | e }}">
+  {%- elif config.site_description %}
+  <meta property="og:description" content="{{ config.site_description | e }}">
+  {%- endif %}
+  {%- if page and page.canonical_url %}
+  <meta property="og:url" content="{{ page.canonical_url }}">
+  {%- endif %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ config.site_name | e }}">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:image" content="@og_image@">
+  <meta property="og:image:secure_url" content="@og_image@">
+  <meta property="og:image:type" content="@og_type@">
+  <meta property="og:image:width" content="@og_width@">
+  <meta property="og:image:height" content="@og_height@">
+  <meta property="og:image:alt" content="@alt@">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="@twitter_image@">
+{% endblock %}

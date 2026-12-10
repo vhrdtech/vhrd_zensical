@@ -3,13 +3,13 @@
 use std::io::{BufRead as _, Read as _};
 use std::path::Path;
 
-/// The text of the file at `path`, at most `bytes_max` bytes
+/// The bytes of the file at `path`, at most `bytes_max` bytes
 ///
 /// # Errors
 ///
-/// The file cannot be read, is longer than `bytes_max` or is not UTF-8.
+/// The file cannot be read or is longer than `bytes_max`.
 // spirit-level: allow(exact-units-quantity) a byte count passed to take(), next to std's u64 sizes
-pub fn text(path: &Path, bytes_max: u64) -> std::io::Result<String> {
+pub fn bytes(path: &Path, bytes_max: u64) -> std::io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     std::fs::File::open(path)?
         .take(bytes_max.saturating_add(1))
@@ -20,7 +20,17 @@ pub fn text(path: &Path, bytes_max: u64) -> std::io::Result<String> {
             format!("longer than {bytes_max} bytes"),
         ));
     }
-    String::from_utf8(bytes).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+    Ok(bytes)
+}
+
+/// The text of the file at `path`, at most `bytes_max` bytes
+///
+/// # Errors
+///
+/// The file cannot be read, is longer than `bytes_max` or is not UTF-8.
+pub fn text(path: &Path, bytes_max: u64) -> std::io::Result<String> {
+    String::from_utf8(bytes(path, bytes_max)?)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
 /// The first line of the file at `path`, without its newline, at most `bytes_max` bytes and one more, so a caller

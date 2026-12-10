@@ -13,6 +13,7 @@ mod prep;
 mod refs;
 mod registry;
 mod serve;
+mod social;
 mod stamp;
 mod written;
 

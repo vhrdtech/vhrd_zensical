@@ -45,6 +45,17 @@ impl std::error::Error for ReadError {
     }
 }
 
+/// `extra.vz_social`: the site image link previews show
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Social {
+    /// `image`: the JPEG for `og:image`, relative to the docs folder
+    pub(crate) image: Option<String>,
+    /// `twitter_image`: the PNG for `twitter:image`, relative to the docs folder; the JPEG when absent
+    pub(crate) twitter_image: Option<String>,
+    /// `alt`: the image's description
+    pub(crate) alt: Option<String>,
+}
+
 /// A Zensical book, as far as `vz`'s commands need it
 #[derive(Debug)]
 pub(crate) struct Book {
@@ -60,6 +71,10 @@ pub(crate) struct Book {
     pub(crate) repo_url: Option<String>,
     /// `extra.vz_home_link`: the book name links to the home page (`vz prep` writes the theme overrides)
     pub(crate) home_link: bool,
+    /// `site_url`: the address the built site is served at
+    pub(crate) site_url: Option<String>,
+    /// `extra.vz_social`: the book wants link previews (`vz prep` writes the theme override)
+    pub(crate) social: Option<Social>,
     /// `nav`: the pages in click order, as written; empty when the book names none
     pub(crate) nav: Vec<Value>,
     /// `markdown_extensions`, read through [`vz_core::ext`]
@@ -97,6 +112,19 @@ impl Book {
             .and_then(|t| t.get("vz_home_link"))
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        let social = project
+            .get("extra")
+            .and_then(Value::as_table)
+            .and_then(|t| t.get("vz_social"))
+            .and_then(Value::as_table)
+            .map(|t| {
+                let field = |k: &str| t.get(k).and_then(Value::as_str).map(str::to_owned);
+                Social {
+                    image: field("image"),
+                    twitter_image: field("twitter_image"),
+                    alt: field("alt"),
+                }
+            });
         Ok(Self {
             root: root.to_owned(),
             docs_dir: string("docs_dir").unwrap_or_else(|| DEFAULT_DOCS_DIR.to_owned()),
@@ -104,6 +132,8 @@ impl Book {
             custom_dir,
             repo_url: string("repo_url"),
             home_link,
+            site_url: string("site_url"),
+            social,
             nav: project
                 .get("nav")
                 .and_then(Value::as_array)
@@ -181,6 +211,18 @@ mod tests {
     fn home_link_is_read_from_extra() {
         let b = book("[project]\n[project.extra]\nvz_home_link = true\n");
         assert!(b.home_link);
+    }
+
+    #[test]
+    fn social_is_read_from_extra() {
+        let b = book(
+            "[project]\nsite_url = \"https://x.org/b/\"\n[project.extra]\nvz_social = { image = \"a.jpg\", alt = \"A\" }\n",
+        );
+        assert_eq!(b.site_url.as_deref(), Some("https://x.org/b/"));
+        let s = b.social.unwrap();
+        assert_eq!(s.image.as_deref(), Some("a.jpg"));
+        assert_eq!(s.twitter_image, None);
+        assert_eq!(s.alt.as_deref(), Some("A"));
     }
 
     #[test]

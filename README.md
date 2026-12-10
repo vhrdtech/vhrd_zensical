@@ -224,6 +224,27 @@ vz_home_link = true
 
 `vz prep` then writes `partials/header.html` and `partials/nav.html` under the `custom_dir`: the templates of the Zensical release the kit is tested against, with the name linked to `extra.homepage`, else the first page. The copies the patch starts from are in `vz_cli/templates`; a test fails when the pinned release changes them.
 
+## Link previews
+
+A link to a book page sent in Telegram, Slack, LinkedIn or Mastodon shows a preview only when the page carries Open Graph tags. A book that names a theme `custom_dir` and a `site_url` turns them on:
+
+```toml
+[project]
+site_url = "https://books.example/demo/"
+
+[project.extra]
+vz_social = { image = "assets/images/social.jpg", twitter_image = "assets/images/social.png", alt = "The demo book" }
+```
+
+`image` and `alt` are required, `twitter_image` is optional (the `.jpg` is used without it). Paths are relative to the docs folder. `vz prep` writes `main.html` under the `custom_dir` (gitignore it like the other generated overrides). Its `extrahead` block adds `og:title` (page title and site name), `og:description` (the page's `description:` front matter, else `site_description`), `og:url`, `og:type`, `og:site_name`, `og:locale`, `og:image` with `secure_url`, `type`, `width`, `height` and `alt`, and `twitter:card` and `twitter:image`. Addresses are absolute from `site_url` and end in `?v=` and the first digits of the image's hash, so a changed image gets a new address.
+
+`vz check` fails when `vz_social` is set without `site_url`, when an image is missing, or when it is not exactly 1200 × 627 px. That is 1.91:1; 1200 × 630 is just under it and drops LinkedIn to its small thumbnail.
+
+- `og:image`: a `.jpg` on white. LinkedIn and Facebook fill transparency with grey.
+- `twitter:image`: a transparent PNG; X shows it on its own light or dark theme.
+- Keep the subject inside the centre 627 × 627 square: LinkedIn and WhatsApp crop to it.
+- Telegram caches a preview. After a change, refresh it with @WebpageBot.
+
 ## Layout
 
 | Crate | What |

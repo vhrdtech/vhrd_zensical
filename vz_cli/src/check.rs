@@ -105,10 +105,11 @@ impl Error for CheckError {
 pub(crate) fn run(matches: &ArgMatches) -> Result<Exit, Box<dyn Error>> {
     let args = Args::from_arg_matches(matches)?;
     let (checked, problems) = check(&args.root)?;
-    if !problems.is_empty() {
-        print_problems(Paint::stdout(), &problems);
+    let social = crate::social::problems(&Book::read(&args.root).map_err(CheckError::Book)?);
+    if !problems.is_empty() || !social.is_empty() {
+        print_problems(Paint::stdout(), &problems, &social);
         return Err(Box::new(CheckError::Problems {
-            count: problems.len(),
+            count: problems.len() + social.len(),
         }));
     }
     report(Paint::stdout(), &checked);
@@ -251,8 +252,12 @@ fn generated(book: &Book) -> Result<Vec<String>, CheckError> {
     clippy::print_stdout,
     reason = "the problems are the command's own report, printed in this one place"
 )]
-fn print_problems(paint: Paint, problems: &[Problem]) {
+fn print_problems(paint: Paint, problems: &[Problem], social: &[String]) {
     let word = paint.err("problem");
+    for p in social {
+        // spirit-level: allow(print-in-library) as below
+        println!("{word} {p}");
+    }
     for p in problems {
         // spirit-level: allow(print-in-library) vz_cli carries the vz binary's whole logic (AGENTS.md section 5);
         // this is a command's own report, printed in this one place
