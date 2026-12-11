@@ -25,14 +25,17 @@ on two lines.
 
     Inside a note.
 
-| a | b |
+| name | kind |
 |---|---|
-| 1 | 2 |
+| alpha | first |
+| beta | second |
 
 --8<-- "parts/shared.md"
 
 ```rust
-fn main() {}
+fn main() {
+    run();
+}
 ```
 """
 
@@ -59,7 +62,11 @@ class Marks(HTMLParser):
             self.settings = json.loads(a["data-vz-comments"])
 
 
-def write_book(root, extra):
+# the comments' stylesheet and script, as a book registers them (`vz assets` writes them)
+SCRIPTS = 'extra_css = ["stylesheets/vz-comments.css"]\nextra_javascript = ["javascripts/vz-comments.js"]\n'
+
+
+def write_book(root, extra, *, scripts=False):
     docs = root / "docs"
     (docs / "parts").mkdir(parents=True)
     (docs / "index.md").write_text("---\nlevel: basic\n---\n\n# Demo\n\nHome.\n")
@@ -72,7 +79,7 @@ site_url = "{SITE}"
 repo_url = "https://github.com/o/demo"
 edit_uri = "edit/main/docs/"
 nav = [{{ "Basic" = ["index.md", "usage.md"] }}]
-
+{SCRIPTS if scripts else ""}
 [project.extra]
 {extra}
 
@@ -84,6 +91,10 @@ tables = {{}}
 "vhrd_zensical.comments" = {{}}
 '''
     )
+
+
+def vz_bin(root, *args):
+    return subprocess.run([BIN / "vz", *args, "--root", root], capture_output=True, text=True)
 
 
 def build(root):
@@ -114,7 +125,7 @@ def test_each_block_names_its_file_and_first_line(built):
         ("table", "docs/usage.md:14"),
         ("p", "docs/parts/shared.md:1"),
         ("h2", "docs/parts/shared.md:3"),
-        ("div", "docs/usage.md:20"),
+        ("div", "docs/usage.md:21"),
     ]
 
 

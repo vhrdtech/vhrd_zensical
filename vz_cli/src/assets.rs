@@ -24,7 +24,7 @@ struct Args {
 pub(crate) fn command() -> Command {
     <Args as clap::Args>::augment_args(
         Command::new("assets")
-            .about("Write the kit's stylesheets and scripts: cards, code colours, review marks, figures, recordings")
+            .about("Write the kit's stylesheets and scripts: cards, code colours, review marks, figures, recordings, comments")
             .display_order(30),
     )
     .after_help("Examples:\n  vz assets\n  vz assets --check")

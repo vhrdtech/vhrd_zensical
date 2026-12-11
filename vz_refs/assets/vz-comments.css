@@ -1,0 +1,183 @@
+/* vz: comments and suggestions on a selection, written by `vz` (do not edit). vz-comments.js puts the buttons below
+   a selection, the review's counter at the bottom right of the page and its panel above the counter. The buttons are
+   pills like the search highlight's clear button; colours come from the theme's variables, so both schemes work. */
+.vz-comments-pill {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0.15em 0.65em;
+  border: 1px solid var(--md-default-fg-color--light);
+  border-radius: 999px;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color--light);
+  font-family: var(--md-text-font);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.6;
+  text-decoration: none;
+  cursor: pointer;
+}
+.md-typeset a.vz-comments-pill,
+.md-typeset a.vz-comments-pill:hover {
+  color: var(--md-default-fg-color--light);
+  text-decoration: none;
+}
+.vz-comments-pill:hover,
+.vz-comments-pill:focus-visible,
+.md-typeset a.vz-comments-pill:hover,
+.md-typeset a.vz-comments-pill:focus-visible {
+  border-color: var(--md-accent-fg-color);
+  color: var(--md-accent-fg-color);
+}
+.vz-comments-pill:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 2px;
+}
+.vz-comments-pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.vz-comments-pill:disabled:hover {
+  border-color: var(--md-default-fg-color--light);
+  color: var(--md-default-fg-color--light);
+}
+.vz-comments-primary {
+  border-color: var(--md-accent-fg-color);
+  color: var(--md-accent-fg-color);
+}
+
+/* the buttons below a selection: placed by the script, outside the text's flow */
+.md-typeset .vz-comments-bar {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: var(--md-default-bg-color);
+  box-shadow: var(--md-shadow-z2, 0 0.2rem 0.5rem rgba(0, 0, 0, 0.25));
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.vz-comments-counter {
+  position: fixed;
+  right: 0.8rem;
+  bottom: 0.8rem;
+  z-index: 6;
+  box-shadow: var(--md-shadow-z1, 0 0.1rem 0.3rem rgba(0, 0, 0, 0.2));
+}
+.vz-comments-counter[hidden],
+.vz-comments-panel[hidden] {
+  display: none;
+}
+
+.vz-comments-panel {
+  position: fixed;
+  right: 0.8rem;
+  bottom: 2.8rem;
+  z-index: 6;
+  box-sizing: border-box;
+  width: min(28rem, calc(100vw - 1.6rem));
+  max-height: min(75vh, 44rem);
+  overflow: auto;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  box-shadow: var(--md-shadow-z3, 0 0.4rem 1.2rem rgba(0, 0, 0, 0.3));
+  font-family: var(--md-text-font);
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+.vz-comments-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.vz-comments-head h2 {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.vz-comments-panel p {
+  margin: 0.4rem 0;
+}
+.vz-comments-status,
+.vz-comments-src,
+.vz-comments-empty {
+  color: var(--md-default-fg-color--light);
+}
+.vz-comments-src {
+  font-family: var(--md-code-font);
+  font-size: 0.62rem;
+}
+.vz-comments-warn {
+  padding: 0.3rem 0.5rem;
+  border-left: 0.2rem solid #ff9100;
+  background: rgba(255, 145, 0, 0.1);
+}
+.vz-comments-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vz-comments-item {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0 0;
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+}
+.vz-comments-place {
+  color: var(--md-typeset-a-color, var(--md-accent-fg-color));
+  font-weight: 600;
+}
+.vz-comments-quote {
+  max-height: 6.5em;
+  overflow: auto;
+  margin: 0.3rem 0;
+  padding: 0 0 0 0.6rem;
+  border-left: 0.2rem solid var(--md-default-fg-color--lighter);
+  color: var(--md-default-fg-color--light);
+  white-space: pre-wrap;
+}
+.vz-comments-label {
+  display: block;
+  margin: 0.3rem 0;
+  font-weight: 600;
+}
+.vz-comments-note {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0.2rem 0 0.3rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.2rem;
+  background: var(--md-code-bg-color);
+  color: var(--md-default-fg-color);
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+.vz-comments-note:focus {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 0;
+}
+.vz-comments-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.7rem 0 0.1rem;
+}
+
+@media print {
+  .md-typeset .vz-comments-bar,
+  .vz-comments-counter,
+  .vz-comments-panel {
+    display: none;
+  }
+}

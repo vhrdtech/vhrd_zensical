@@ -5,7 +5,7 @@ export CARGO_BUILD_JOBS := if jobs != "" { jobs } else { env_var_or_default('CAR
 export NEXTEST_TEST_THREADS := if jobs != "" { jobs } else { env_var_or_default('NEXTEST_TEST_THREADS', 'num-cpus') }
 
 # The scripts' tests, for node --test and deno test
-js_tests := "vz_refs/tests/vz-refs.test.mjs vz_refs/tests/vz-review.test.mjs vz_refs/tests/vz-search-clear.test.mjs vz_refs/tests/vz-casts.test.mjs"
+js_tests := "vz_refs/tests/vz-refs.test.mjs vz_refs/tests/vz-review.test.mjs vz_refs/tests/vz-search-clear.test.mjs vz_refs/tests/vz-casts.test.mjs vz_refs/tests/vz-comments.test.mjs"
 
 # The workspace version, the first `version = ` of Cargo.toml ([workspace.package])
 version := `sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1`
