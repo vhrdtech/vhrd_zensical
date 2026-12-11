@@ -8,7 +8,8 @@ finds `piece` by its forms; `[[the tail|tail]]` shows other words for a term. A 
 naming two terms, raises `GlossaryError`, which fails the build.
 
 The glossary page holds the line `<!-- glossary -->`, which becomes every entry in order of name, each with the
-anchor `#term-NAME` that references link to (setting `page`, default `/glossary/`). With the `abbr` extension on,
+anchor `#term-NAME` that references link to (setting `page`, the page's address from the site's root, default
+`glossary/`; each link is relative to its page, so a site served under a path keeps them). With the `abbr` extension on,
 every page also gets each abbreviation's long form, shown on hover wherever the abbreviation is written.
 
 The file is parsed by `vz_core::glossary`, and the links, cards and entries are written by `vz_refs::glossary`,
@@ -39,7 +40,7 @@ class TermPattern(InlineProcessor):
     @card.located
     def handleMatch(self, m, data):
         shown, name = m.group(1), m.group(2) or m.group(1)
-        term = self.glossary.find(name)
+        term = self.glossary.find(name, card.page(self.md), card.url(self.md))
         card_id = card.page_cards(self.md).add(term.key, lambda i: _vz.Glossary.card(i, term, card.render))
         return card.reference(shown, term.href, "term", card_id), m.start(0), m.end(0)
 

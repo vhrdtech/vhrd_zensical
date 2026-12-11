@@ -1,7 +1,7 @@
 //! The glossary as a book shows it: a term's link and card, and the glossary page's entries.
 //!
-//! `[[term]]` in prose links to the term's entry on the glossary page, `{page}#term-{slug}`, and shows its card on
-//! hover. The glossary page holds the line [`PAGE_MARKER`], which becomes every entry in order of name. With the
+//! `[[term]]` in prose links to the term's entry on the glossary page, `{page}#term-{slug}` written relative to
+//! the referring page ([`crate::url::relative`]), and shows its card on hover. The glossary page holds the line [`PAGE_MARKER`], which becomes every entry in order of name. With the
 //! `abbr` extension on, every page also gets each abbreviation's long form ([`crate::abbreviations`]).
 
 use crate::cards::{self, Render, escape};
@@ -26,7 +26,7 @@ pub struct BookGlossary {
 pub struct TermRef {
     /// What its card is told apart by on a page
     pub key: String,
-    /// Its entry on the glossary page
+    /// Its entry on the glossary page, relative to the referring page
     pub href: String,
     term: Term,
 }
@@ -47,7 +47,7 @@ impl std::fmt::Display for UnknownTerm {
 impl std::error::Error for UnknownTerm {}
 
 impl BookGlossary {
-    /// The glossary at `path`, named `file` in errors, whose page is served at `page`
+    /// The glossary at `path`, named `file` in errors, whose page is served at `page`, from the site's root
     ///
     /// # Errors
     ///
@@ -72,18 +72,21 @@ impl BookGlossary {
         self.by_name.iter().map(|&i| &self.glossary.terms[i])
     }
 
-    /// The term `form` names
+    /// The term `form` names, linked from a page served in the folder `dir` ([`crate::url::page_dir`])
     ///
     /// # Errors
     ///
     /// No term has this name or form.
-    pub fn find(&self, form: &str) -> Result<TermRef, UnknownTerm> {
+    pub fn find(&self, form: &str, dir: &str) -> Result<TermRef, UnknownTerm> {
         let term = self.glossary.find(form).ok_or_else(|| UnknownTerm {
             form: form.to_owned(),
         })?;
         Ok(TermRef {
             key: format!("term {}", term.name),
-            href: format!("{}#term-{}", self.page, cards::slug(&term.name)),
+            href: crate::url::relative(
+                dir,
+                &format!("{}#term-{}", self.page, cards::slug(&term.name)),
+            ),
             term: term.clone(),
         })
     }

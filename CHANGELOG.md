@@ -17,6 +17,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Fixed
 
+- Glossary term links are relative to their page, so a book served under a path keeps them; default `page` `glossary/` (REFS-1).
 - `vz_social` no longer overwrites a book's own `main.html`: tags go to a partial, `vz check` names the include (SOCIAL-1).
 - Recordings: the player gets the page's code font, so a wide recording's right edge is no longer clipped (CAST-1).
 

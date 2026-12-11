@@ -61,7 +61,7 @@ impl Term {
         &self.0.key
     }
 
-    /// Its entry on the glossary page
+    /// Its entry on the glossary page, relative to the referring page
     #[getter]
     fn href(&self) -> &str {
         &self.0.href
@@ -77,10 +77,12 @@ impl Glossary {
             .map_err(|e| GlossaryError::new_err(e.to_string()))
     }
 
-    /// The term `form` names; `GlossaryError` when none
-    fn find(&self, form: &str) -> PyResult<Term> {
+    /// The term `form` names, linked from `page` (its path under the docs folder) served at `url` (from the site's
+    /// root, when known); `GlossaryError` when none
+    #[pyo3(signature = (form, page = None, url = None))]
+    fn find(&self, form: &str, page: Option<&str>, url: Option<&str>) -> PyResult<Term> {
         self.0
-            .find(form)
+            .find(form, &vz_refs::url::page_dir(page.unwrap_or_default(), url))
             .map(Term)
             .map_err(|e| GlossaryError::new_err(e.to_string()))
     }

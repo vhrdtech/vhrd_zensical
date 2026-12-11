@@ -4,23 +4,38 @@ use crate::cards::tests::Plain;
 const TWO: &str = "[[term]]\nname = \"piece\"\nforms = [\"pieces\"]\nshort = \"One file.\"\nchapter = \"../pieces/\"\n\n[[term]]\nname = \"CRC\"\nlong = \"cyclic redundancy check\"\nshort = \"A <checksum>.\"\n";
 
 fn glossary() -> BookGlossary {
-    BookGlossary::new(Glossary::parse(TWO).unwrap(), "/glossary/")
+    BookGlossary::new(Glossary::parse(TWO).unwrap(), "glossary/")
 }
 
 #[test]
 fn a_term_links_to_its_entry() {
-    let r = glossary().find("Pieces").unwrap();
+    let r = glossary().find("Pieces", "").unwrap();
     assert_eq!(r.key, "term piece");
-    assert_eq!(r.href, "/glossary/#term-piece");
+    assert_eq!(r.href, "glossary/#term-piece");
     assert_eq!(
-        glossary().find("chunk").unwrap_err().to_string(),
+        glossary().find("chunk", "").unwrap_err().to_string(),
         "[[chunk]]: no such term in the glossary"
     );
 }
 
 #[test]
+fn a_term_links_relative_to_the_referring_page_whatever_the_sites_path() {
+    let href = |dir: &str| glossary().find("piece", dir).unwrap().href;
+    assert_eq!(
+        href("basic/measuring_current/"),
+        "../../glossary/#term-piece"
+    );
+    assert_eq!(href("glossary/"), "./#term-piece");
+    let rooted = BookGlossary::new(Glossary::parse(TWO).unwrap(), "/terms/");
+    assert_eq!(
+        rooted.find("piece", "guide/").unwrap().href,
+        "../terms/#term-piece"
+    );
+}
+
+#[test]
 fn a_card_shows_the_name_long_form_and_definition() {
-    let r = glossary().find("crc").unwrap();
+    let r = glossary().find("crc", "").unwrap();
     assert_eq!(
         BookGlossary::card("id", &r, &Plain).unwrap(),
         r#"<div class="vz-card vz-card-term" id="id" role="tooltip"><strong>CRC (cyclic redundancy check)</strong>: A &lt;checksum&gt;.</div>"#

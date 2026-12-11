@@ -14,8 +14,10 @@ FIXTURES = Path(__file__).resolve().parents[2] / "vz_core" / "tests" / "fixtures
 
 
 def test_the_valid_glossary_reads():
-    g = _vz.Glossary(str(FIXTURES / "glossary" / "ok.toml"), "/glossary/")
-    assert g.find("Pieces").href == "/glossary/#term-piece"
+    g = _vz.Glossary(str(FIXTURES / "glossary" / "ok.toml"), "glossary/")
+    assert g.find("Pieces").href == "glossary/#term-piece"
+    assert g.find("Pieces", "basic/power.md").href == "../../glossary/#term-piece"
+    assert g.find("Pieces", "basic/power.md", "basic/power.html").href == "../glossary/#term-piece"
     assert g.find("crc").key == "term CRC"
 
 
@@ -25,7 +27,7 @@ def test_the_valid_glossary_reads():
 )
 def test_a_refused_glossary_fails(fixture):
     with pytest.raises(GlossaryError, match=f"^{FIXTURES}/glossary/{fixture}: "):
-        _vz.Glossary(str(FIXTURES / "glossary" / fixture), "/glossary/")
+        _vz.Glossary(str(FIXTURES / "glossary" / fixture), "glossary/")
 
 
 def test_the_valid_abbreviations_file_reads():
