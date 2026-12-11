@@ -80,5 +80,6 @@ just jobs=4 test    # cap build and test parallelism for one run
 - Rust: unit tests beside the code; one integration binary per crate (`tests/it/main.rs`). CLI tests run the `vz` binary with the outer `CARGO_*` variables removed.
 - Python: `vz_py/tests`, pytest through uv (`just test-py`); uv builds the package into `.venv` first.
 - JavaScript: `vz_refs/tests/*.test.mjs`, the kit's scripts on a fake page under node, else deno (`just test-js`); with neither it prints `skipped`.
+- Browser: `vz_py/tests/test_comments_browser.py` drives Chromium (`chromium.py`, the DevTools protocol over a pipe) on a built test book; without Chromium on PATH it skips and says so.
 - Tests are deterministic and read no host state: fixtures and scratch directories only.
 - `vz_core/tests/fixtures` holds valid and refused files of each book format; the Python tests read them through `_vz`. A format change updates the parser and the fixtures together.
