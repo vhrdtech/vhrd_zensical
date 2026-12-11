@@ -181,3 +181,22 @@ def test_a_failing_storage_is_said_before_the_reader_writes(site, browser):
     warn = b.wait("document.querySelector('.vz-comments-warn')?.textContent", "the warning")
     assert "keeps nothing for this site" in warn
     assert b.js("document.activeElement.classList.contains('vz-comments-note')"), "the note is ready to write"
+
+
+def test_a_dismissed_bar_stays_away_for_that_selection(site, browser):
+    b = browser
+    b.open(site + "usage/")
+    comment(b, ".md-content__inner p", "two lines", "A note.")
+    b.key("Escape", "Escape", 27)
+    b.wait("document.querySelector('#vz-comments-panel').hidden", "the panel closed")
+    select(b, ".md-content__inner table", "second")
+    b.key("Escape", "Escape", 27)
+    b.wait("!document.querySelector('.vz-comments-bar')", "the buttons gone after Escape")
+
+    # a press on the counter is no new selection: the page's timers run out, the buttons stay away
+    b.click(".vz-comments-counter")
+    b.wait("!document.querySelector('#vz-comments-panel').hidden", "the panel open")
+    b.call("Emulation.setVirtualTimePolicy", policy="advance", budget=2000)
+    b.event("Emulation.virtualTimeBudgetExpired")
+    assert b.js("getSelection().toString()") == "second", "the selection is still there"
+    assert not b.js("!!document.querySelector('.vz-comments-bar')"), "the buttons stay away"

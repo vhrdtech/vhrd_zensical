@@ -450,6 +450,8 @@
     copyText: null,
     stale: false,
     pointerDown: false,
+    // the selection whose buttons the reader put away: [startContainer, startOffset, endContainer, endOffset]
+    dismissed: null,
     timer: 0,
   };
 
@@ -688,6 +690,10 @@
     var range = sel.getRangeAt(0);
     var root = content();
     hideBar();
+    if (isDismissed(range)) {
+      return;
+    }
+    ui.dismissed = null;
     if (!root || !root.contains(range.startContainer) || !root.contains(range.endContainer)) {
       return;
     }
@@ -695,6 +701,21 @@
     if (spot) {
       showBar(range, root, spot);
     }
+  }
+
+  // Escape, or a press on the counter or the panel, puts the buttons away until the selection changes
+  function dismiss() {
+    hideBar();
+    var sel = window.getSelection();
+    if (sel && sel.rangeCount && !sel.isCollapsed) {
+      var r = sel.getRangeAt(0);
+      ui.dismissed = [r.startContainer, r.startOffset, r.endContainer, r.endOffset];
+    }
+  }
+
+  function isDismissed(r) {
+    var d = ui.dismissed;
+    return !!d && d[0] === r.startContainer && d[1] === r.startOffset && d[2] === r.endContainer && d[3] === r.endOffset;
   }
 
   function onComment() {
@@ -1020,9 +1041,13 @@
     clearTimeout(ui.timer);
     ui.timer = setTimeout(check, SETTLE_MS);
   });
-  // a press outside the bar starts a new selection: the old one's bar goes at once
+  // a press on the page starts a new selection: the old one's buttons go at once
   document.addEventListener("pointerdown", function (event) {
     if (ui.bar && ui.bar.contains(event.target)) {
+      return;
+    }
+    if ((ui.counter && ui.counter.contains(event.target)) || (ui.panel && ui.panel.contains(event.target))) {
+      dismiss();
       return;
     }
     hideBar();
@@ -1044,7 +1069,7 @@
     if (ui.panel && !ui.panel.hidden && ui.panel.contains(document.activeElement)) {
       closePanel();
     } else if (ui.bar) {
-      hideBar();
+      dismiss();
     }
   });
   window.addEventListener("resize", hideBar);
