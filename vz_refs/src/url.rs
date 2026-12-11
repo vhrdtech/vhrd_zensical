@@ -1,0 +1,93 @@
+//! A page's address and the links the kit writes on it, relative to it.
+//!
+//! The kit links pages relatively, never from the host's root: a book served under a path (`site_url`
+//! `https://example.org/book/`) keeps its links whatever that path is.
+
+/// The folder a page is served from, from the site's root: `guide/` for the URL `guide/power.html`, `guide/power/`
+/// for `/guide/power/`.
+///
+/// `url` is the page's URL from the site's root, when the caller knows it; without it the page's folder under
+/// directory URLs (`guide/power.md` at `guide/power/`), from `page`, the page's path under the docs folder.
+pub fn page_dir(page: &str, url: Option<&str>) -> String {
+    url.map_or_else(|| directory_url(page), |u| url_dir(u).to_owned())
+}
+
+/// `target`, an address from the site's root (`casts/w.cast`, `glossary/#term-crc`; a leading `/` is the same
+/// root), as a link from a page served in the folder `dir` ([`page_dir`]).
+pub fn relative(dir: &str, target: &str) -> String {
+    let target = target.trim_start_matches('/');
+    let (path, tail) = target
+        .find(['#', '?'])
+        .map_or((target, ""), |at| target.split_at(at));
+    let from: Vec<&str> = dir.split('/').filter(|s| !s.is_empty()).collect();
+    let (folders, last) = path.rsplit_once('/').unwrap_or(("", path));
+    let folders: Vec<&str> = folders.split('/').filter(|s| !s.is_empty()).collect();
+    let common = from
+        .iter()
+        .zip(&folders)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let mut out = "../".repeat(from.len() - common);
+    for folder in &folders[common..] {
+        out.push_str(folder);
+        out.push('/');
+    }
+    out.push_str(last);
+    if out.is_empty() {
+        out.push_str("./");
+    }
+    out.push_str(tail);
+    out
+}
+
+/// The folder part of a page URL: `guide/power/` of `guide/power/`, `guide/` of `guide/power.html`
+fn url_dir(url: &str) -> &str {
+    let url = url.trim_start_matches('/');
+    url.rfind('/').map_or("", |at| &url[..=at])
+}
+
+/// A page's folder URL under directory URLs: `guide/power/` for `guide/power.md`, `guide/` for `guide/index.md`
+fn directory_url(page: &str) -> String {
+    let stem = page.strip_suffix(".md").unwrap_or(page);
+    match stem.rsplit_once('/') {
+        Some((dir, "index" | "README")) => format!("{dir}/"),
+        None if stem == "index" || stem == "README" || stem.is_empty() => String::new(),
+        _ => format!("{stem}/"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pages_folder_comes_from_its_url_else_its_path() {
+        assert_eq!(page_dir("index.md", None), "");
+        assert_eq!(page_dir("guide/index.md", None), "guide/");
+        assert_eq!(page_dir("guide/power.md", None), "guide/power/");
+        assert_eq!(
+            page_dir("guide/power.md", Some("guide/power.html")),
+            "guide/"
+        );
+        assert_eq!(
+            page_dir("guide/power.md", Some("/guide/power/")),
+            "guide/power/"
+        );
+        assert_eq!(page_dir("index.md", Some("")), "");
+    }
+
+    #[test]
+    fn a_link_climbs_only_out_of_the_folders_it_does_not_share() {
+        assert_eq!(relative("", "glossary/#term-crc"), "glossary/#term-crc");
+        assert_eq!(
+            relative("basic/measuring_current/", "/glossary/#term-plug"),
+            "../../glossary/#term-plug"
+        );
+        assert_eq!(relative("glossary/", "glossary/#term-crc"), "./#term-crc");
+        assert_eq!(relative("guide/power/", "guide/usb/"), "../usb/");
+        assert_eq!(relative("guide/", "guide/power.html"), "power.html");
+        assert_eq!(relative("guide/", "casts/w.cast"), "../casts/w.cast");
+        assert_eq!(relative("", ""), "./");
+        assert_eq!(relative("a/", "a/b/c.png?v=1#x"), "b/c.png?v=1#x");
+    }
+}

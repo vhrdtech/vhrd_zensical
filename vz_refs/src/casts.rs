@@ -32,7 +32,7 @@ pub fn expand(
     if found.is_empty() {
         return Ok(lines);
     }
-    let base = url.map_or_else(|| directory_url(page), |u| url_dir(u).to_owned());
+    let base = crate::url::page_dir(page, url);
     let mut out = Vec::with_capacity(lines.len());
     let mut next = 0;
     for cast in &found {
@@ -74,7 +74,7 @@ fn figure(
     if text.trim().is_empty() {
         return Err(transcript(FileFault::Empty));
     }
-    let src = format!("{}{served}", "../".repeat(depth(base)));
+    let src = crate::url::relative(base, served);
     let fence = "`".repeat(longest_backtick_run(text).max(2) + 1);
     let mut out = vec![
         format!(
@@ -106,27 +106,6 @@ fn fault_of(e: &std::io::Error) -> FileFault {
     } else {
         FileFault::Unreadable(e.to_string())
     }
-}
-
-/// The folder part of a page URL: `guide/power/` of `guide/power/`, `guide/` of `guide/power.html`
-fn url_dir(url: &str) -> &str {
-    let url = url.trim_start_matches('/');
-    url.rfind('/').map_or("", |at| &url[..=at])
-}
-
-/// A page's folder URL under directory URLs: `guide/power/` for `guide/power.md`, `guide/` for `guide/index.md`
-fn directory_url(page: &str) -> String {
-    let stem = page.strip_suffix(".md").unwrap_or(page);
-    match stem.rsplit_once('/') {
-        Some((dir, "index" | "README")) => format!("{dir}/"),
-        None if stem == "index" || stem == "README" || stem.is_empty() => String::new(),
-        _ => format!("{stem}/"),
-    }
-}
-
-/// Folders a URL folder is below the site's root
-fn depth(dir: &str) -> usize {
-    dir.split('/').filter(|part| !part.is_empty()).count()
 }
 
 /// The longest run of backticks in `text`
