@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- `vz check --links` fails a built site's broken internal link or anchor; `--external` tries outside links (FRAME-3).
 - `vz check` fails a feature whose stylesheet or script `extra_css` or `extra_javascript` does not list (PKG-5).
 - `extra.vz_social`: `vz prep` writes Open Graph and Twitter card tags with a site image; `vz check` checks it (SOCIAL-1).
 - `/// cast` blocks: a terminal recording plays in place of its transcript, via self-hosted asciinema-player (CAST-1).
@@ -18,6 +19,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Fixed
 
 - A glossary term has its card at its first use in a section; later uses there are plain text (REFS-10).
+- Glossary term and chapter links resolve on a book served under a path (REFS-1).
 - `vz_social` no longer overwrites a book's own `main.html`: tags go to a partial, `vz check` names the include (SOCIAL-1).
 - Recordings: the player gets the page's code font, so a wide recording's right edge is no longer clipped (CAST-1).
 

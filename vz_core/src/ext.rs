@@ -2,7 +2,7 @@
 //!
 //! ```toml
 //! [project.markdown_extensions]
-//! "vhrd_zensical.glossary" = { file = "docs/glossary.toml", page = "/glossary/" }
+//! "vhrd_zensical.glossary" = { file = "docs/glossary.toml", page = "glossary/" }
 //! "vhrd_zensical.code_refs" = { index = "target/vz/code_index.json", crates = ["ww_tape"], on_crates_io = ["ww-tape"], sources = "target/vz/sources.toml" }
 //! "vhrd_zensical.abbreviations" = { file = "docs/abbreviations.toml" }
 //! "vhrd_zensical.review" = { file = "target/vz/review.json" }
@@ -31,8 +31,8 @@ pub const REVIEW_EXTENSION: &str = "vhrd_zensical.review";
 /// The glossary file when the settings name none
 pub const DEFAULT_GLOSSARY: &str = "docs/glossary.toml";
 
-/// The glossary page's address when the settings name none
-pub const DEFAULT_GLOSSARY_PAGE: &str = "/glossary/";
+/// The glossary page's address from the site's root when the settings name none
+pub const DEFAULT_GLOSSARY_PAGE: &str = "glossary/";
 
 /// The code index when the settings name none: under `target/`, which a Rust repository already ignores
 pub const DEFAULT_CODE_INDEX: &str = "target/vz/code_index.json";
@@ -148,7 +148,8 @@ impl std::error::Error for SettingsError {}
 pub struct GlossarySettings {
     /// The glossary file, relative to the project root
     pub file: String,
-    /// Where the glossary page is served; references link to `{page}#term-{slug}`
+    /// Where the glossary page is served, from the site's root (a leading `/` is the same root); references link to
+    /// `{page}#term-{slug}`, written relative to their page
     pub page: String,
 }
 
@@ -337,7 +338,7 @@ mod tests {
             s.glossary,
             Some(GlossarySettings {
                 file: "docs/glossary.toml".to_owned(),
-                page: "/glossary/".to_owned(),
+                page: "glossary/".to_owned(),
             })
         );
         assert_eq!(

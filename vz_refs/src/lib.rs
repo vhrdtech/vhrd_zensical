@@ -13,6 +13,7 @@
 //! - [`comments`]: each block's source file and line, and the settings a page's comment and suggestion buttons read.
 //! - [`cards`]: what every card shares: its id, frame and parts, and the [`cards::Render`] the caller brings.
 //! - [`page`]: where on its page a failing reference is written.
+//! - [`url`]: a page's address, and the kit's links written relative to it.
 //! - [`assets`]: the cards' stylesheet and script, the code colours and the review marks' files, which a book registers as `extra_css` and
 //!   `extra_javascript`.
 //! - [`read`]: a book's files read whole, bounded.
@@ -33,4 +34,5 @@ pub mod page;
 pub mod read;
 pub mod review;
 pub mod sources;
+pub mod url;
 pub mod workspace;

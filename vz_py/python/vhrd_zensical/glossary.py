@@ -8,8 +8,10 @@ finds `piece` by its forms; `[[the tail|tail]]` shows other words for a term. A 
 naming two terms, raises `GlossaryError`, which fails the build.
 
 The glossary page holds the line `<!-- glossary -->`, which becomes every entry in order of name, each with the
-anchor `#term-NAME` that references link to (setting `page`, default `/glossary/`). With the `abbr` extension on,
-every page also gets each abbreviation's long form, shown on hover wherever the abbreviation is written.
+anchor `#term-NAME` that references link to (setting `page`, the page's address from the site's root, default
+`glossary/`; each link is relative to its page's source folder, which Zensical rewrites for the page, so a site
+served under a path keeps them). With the `abbr` extension on, every page also gets each abbreviation's long form,
+shown on hover wherever the abbreviation is written.
 
 The file is parsed by `vz_core::glossary`, and the links, cards and entries are written by `vz_refs::glossary`,
 through `vhrd_zensical._vz`.
@@ -39,7 +41,7 @@ class TermPattern(InlineProcessor):
     @card.located
     def handleMatch(self, m, data):
         shown, name = m.group(1), m.group(2) or m.group(1)
-        term = self.glossary.find(name)
+        term = self.glossary.find(name, card.page(self.md))
         card_id = card.page_cards(self.md).add(term.key, lambda i: _vz.Glossary.card(i, term, card.render))
         return card.reference(shown, term.href, "term", card_id), m.start(0), m.end(0)
 
@@ -52,7 +54,8 @@ class GlossaryPage(Preprocessor):
         self.glossary = glossary
 
     def run(self, lines: list[str]) -> list[str]:
-        return self.glossary.expand(lines, card.render, "abbr" in self.md.parser.blockprocessors)
+        abbr = "abbr" in self.md.parser.blockprocessors
+        return self.glossary.expand(lines, card.render, abbr, card.page(self.md))
 
 
 class GlossaryExtension(Extension):

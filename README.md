@@ -89,6 +89,24 @@ It fails:
 
 Pages are read from the docs folder: a book that copies pages assembles them before `vz check`. The format's reference: `vz_core::frame`.
 
+### Links
+
+`vz check --links` also walks the built site (`site_dir`) and fails on every internal link, image, script and `#anchor` that does not resolve, one line each with its page, line and link:
+
+```text
+problem basic/power/index.html:4: /glossary/#term-plug: root-absolute, outside the path `/portwright/` the site is served under
+```
+
+- A folder resolves to its `index.html`; an address under `site_url` counts as internal; a root-absolute link must be under `site_url`'s path, so a book served at `https://org.github.io/book/` fails `/glossary/`.
+- `--external` also fetches every outside `http` and `https` link: up to 3 tries, a `Retry-After` kept, 2 at a time per host. A link that answered is kept in `target/vz/links.json` for a week and not fetched again. A 404, a 5xx after the last try or no answer fails; a 401, 403, 429 or 999 (a server that turns robots away) is a warning.
+- Run it after the build, in the book's CI too; `--external` is slow and depends on other sites, so keep it out of the default run:
+
+```just
+book-check:
+    uv run --with "{{ kit }}" vz build --name book -- --strict
+    uv run --with "{{ kit }}" vz check --links
+```
+
 ### Figures
 
 A figure is an SVG a page shows. It follows the page's light or dark scheme and font when it is inlined and its elements carry classes, never colours or fonts:
@@ -321,6 +339,7 @@ The extension marks each block with its source, and the script reads the mark:
 | `vz_core` | the book formats: types and parsers, no I/O |
 | `vz_refs` | the code index, the code cards, the proofread badge and marks, the recordings' figures, and their assets |
 | `vz_stamp` | the footer build stamp |
+| `vz_links` | `vz check --links`: the built site's links and anchors, and with `--external` its outside links |
 | `vz_cli` | the `vz` command |
 | `vz_py` | the extension module `vhrd_zensical._vz` and the Python package (`vz_py/python/vhrd_zensical`) |
 

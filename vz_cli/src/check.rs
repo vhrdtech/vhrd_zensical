@@ -2,7 +2,8 @@
 //! level on every page, no page twice, no bare `rust` fence beyond the waived counts, no stale generated output,
 //! figures that follow the page's scheme (inlined, classes only, labelled) unless waived, terminal recordings whose
 //! recording and transcript are there; `extra.vz_social` and `extra.vz_comments` settings that cannot work; a feature in use whose
-//! stylesheet or script `extra_css` or `extra_javascript` does not list.
+//! stylesheet or script `extra_css` or `extra_javascript` does not list. With `--links`, the built site's links
+//! too ([`crate::links`]).
 //! Pages are read from the docs folder, so a book that copies pages from other repositories assembles them first;
 //! a page its sources file lists is a copy, and one of a source the book does not pin (`pinned = false`) may hold
 //! fewer bare fences than waived.
@@ -28,15 +29,25 @@ struct Args {
     /// The project whose zensical.toml, frame file and pages are read
     #[arg(long, default_value = ".", value_hint = clap::ValueHint::DirPath)]
     root: PathBuf,
+    /// Also check the built site (`site_dir`): every internal link, image and #anchor must resolve, a
+    /// root-absolute one under the path of `site_url`. Run it after the build.
+    #[arg(long)]
+    links: bool,
+    /// With --links, also fetch every outside link; those that answered are remembered for a week in
+    /// target/vz/links.json
+    #[arg(long, requires = "links")]
+    external: bool,
 }
 
 pub(crate) fn command() -> Command {
     <Args as clap::Args>::augment_args(
         Command::new("check")
-            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files, figures, recordings")
+            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files, figures, recordings; --links: the built site's links")
             .display_order(45),
     )
-    .after_help("Examples:\n  vz check\n  vz check --root ../book")
+    .after_help(
+        "Examples:\n  vz check\n  vz check --root ../book\n  vz build && vz check --links\n  vz check --links --external",
+    )
 }
 
 /// Why `vz check` cannot run, or that it found problems
@@ -84,7 +95,7 @@ impl fmt::Display for CheckError {
                 f,
                 "more than {GENERATED_FILES_MAX} files under the generated folder"
             ),
-            Self::Problems { count } => write!(f, "{count} problems in the book's frame"),
+            Self::Problems { count } => write!(f, "{count} problems in the book"),
         }
     }
 }
@@ -110,6 +121,15 @@ pub(crate) fn run(matches: &ArgMatches) -> Result<Exit, Box<dyn Error>> {
     let mut extra = crate::social::problems(&book);
     extra.extend(crate::comments::problems(&book));
     extra.extend(crate::listed::problems(&book));
+    let mut warnings = Vec::new();
+    let mut links_checked = None;
+    if args.links {
+        let found = crate::links::check(&book, args.external, since_epoch(), &show_progress)?;
+        extra.extend(found.problems);
+        warnings = found.warnings;
+        links_checked = Some(found.checked);
+    }
+    print_warnings(Paint::stdout(), &warnings);
     if !problems.is_empty() || !extra.is_empty() {
         print_problems(Paint::stdout(), &problems, &extra);
         return Err(Box::new(CheckError::Problems {
@@ -117,6 +137,9 @@ pub(crate) fn run(matches: &ArgMatches) -> Result<Exit, Box<dyn Error>> {
         }));
     }
     report(Paint::stdout(), &checked);
+    if let Some(links) = &links_checked {
+        report(Paint::stdout(), links);
+    }
     Ok(Exit::SUCCESS)
 }
 
@@ -249,6 +272,40 @@ fn generated(book: &Book) -> Result<Vec<String>, CheckError> {
     }
     files.sort();
     Ok(files)
+}
+
+/// The time now since the Unix epoch; a clock set before it reads as the epoch, so nothing cached is fresh
+fn since_epoch() -> std::time::Duration {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+}
+
+/// The count of outside links fetched, on one line of stderr rewritten in place; nothing when stderr is no terminal
+#[expect(
+    clippy::print_stderr,
+    reason = "progress is the command's own output, printed in this one place"
+)]
+fn show_progress(done: usize, total: usize) {
+    use std::io::IsTerminal;
+    if std::io::stderr().is_terminal() {
+        let end = if done == total { "\n" } else { "" };
+        // spirit-level: allow(print-in-library) vz_cli carries the vz binary's whole logic (AGENTS.md section 5)
+        eprint!("\rfetched {done} of {total} outside links{end}");
+    }
+}
+
+/// Prints each warning on its own line
+#[expect(
+    clippy::print_stdout,
+    reason = "the warnings are the command's own report, printed in this one place"
+)]
+fn print_warnings(paint: Paint, warnings: &[String]) {
+    let word = paint.warn("warning");
+    for w in warnings {
+        // spirit-level: allow(print-in-library) vz_cli carries the vz binary's whole logic (AGENTS.md section 5)
+        println!("{word} {w}");
+    }
 }
 
 /// Prints each problem on its own line; the one place `vz check` prints them

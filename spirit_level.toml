@@ -2,8 +2,8 @@
 extends = "small-workspace"
 
 [lints.no-sys-crates]
-allow = ["pyo3-ffi", "pyo3"]
-reason = "the extension module vhrd_zensical._vz links the Python C API; no C is built (AGENTS.md, dependencies)"
+allow = ["pyo3-ffi", "pyo3", "ring", "cc"]
+reason = "the extension module vhrd_zensical._vz links the Python C API; ring (with cc) is the TLS crypto of vz check --external (AGENTS.md, dependencies)"
 
 [map.layers.core]
 desc = "Types and parsers of the book formats, no I/O"
@@ -21,5 +21,6 @@ allow = ["core", "model", "app"]
 vz_core = { layer = "core" }
 vz_refs = { layer = "model" }
 vz_stamp = { layer = "model" }
+vz_links = { layer = "model" }
 vz_cli = { layer = "app" }
 vz_py = { layer = "app" }

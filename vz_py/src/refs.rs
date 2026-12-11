@@ -61,7 +61,7 @@ impl Term {
         &self.0.key
     }
 
-    /// Its entry on the glossary page
+    /// Its entry on the glossary page, relative to the referring page
     #[getter]
     fn href(&self) -> &str {
         &self.0.href
@@ -77,10 +77,12 @@ impl Glossary {
             .map_err(|e| GlossaryError::new_err(e.to_string()))
     }
 
-    /// The term `form` names; `GlossaryError` when none
-    fn find(&self, form: &str) -> PyResult<Term> {
+    /// The term `form` names, linked from the Markdown of `page`, its path under the docs folder (Zensical rewrites
+    /// the link for the page's URL); `GlossaryError` when none
+    #[pyo3(signature = (form, page = None))]
+    fn find(&self, form: &str, page: Option<&str>) -> PyResult<Term> {
         self.0
-            .find(form)
+            .find(form, vz_refs::url::source_dir(page.unwrap_or_default()))
             .map(Term)
             .map_err(|e| GlossaryError::new_err(e.to_string()))
     }
@@ -91,14 +93,18 @@ impl Glossary {
         BookGlossary::card(card_id, &term.0, &PyRender(render))
     }
 
-    /// A page's lines with the glossary marker made the entries; with `abbr`, the long forms appended
+    /// A page's lines with the glossary marker made the entries, their chapter links written from the Markdown of
+    /// `page`, its path under the docs folder; with `abbr`, the long forms appended
+    #[pyo3(signature = (lines, render, abbr, page = None))]
     fn expand(
         &self,
         lines: Vec<String>,
         render: &Bound<'_, PyAny>,
         abbr: bool,
+        page: Option<&str>,
     ) -> PyResult<Vec<String>> {
-        self.0.expand(lines, &PyRender(render), abbr)
+        let dir = vz_refs::url::source_dir(page.unwrap_or_default());
+        self.0.expand(lines, dir, &PyRender(render), abbr)
     }
 }
 

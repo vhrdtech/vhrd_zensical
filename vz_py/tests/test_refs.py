@@ -154,7 +154,7 @@ def test_a_reference_in_a_heading_is_plain_text(book):
 def test_a_term_is_a_plain_link_naming_its_card(book):
     html = render(book, "Each of the [[pieces]].\n\n## Next\n\nAnd [[the file|piece]].")
     (cid,) = cards(html)
-    assert f'<a aria-describedby="{cid}" class="vz-ref vz-term" data-vz-card="{cid}" href="/glossary/#term-piece">pieces</a>' in html
+    assert f'<a aria-describedby="{cid}" class="vz-ref vz-term" data-vz-card="{cid}" href="glossary/#term-piece">pieces</a>' in html
     assert ">the file</a>" in html
     assert "<strong>piece</strong>: One file of a tape, written in <code>blocks</code>." in html
 
@@ -203,7 +203,7 @@ def test_the_glossary_page_lists_every_entry(book):
     html = render(book, "# Glossary\n\n<!-- glossary -->\n")
     assert html.index('id="term-crc"') < html.index('id="term-piece"')
     assert "<strong>CRC (cyclic redundancy check)</strong>: A checksum." in html
-    assert 'written in <code>blocks</code>. <a href="../pieces/">More</a>' in html
+    assert 'written in <code>blocks</code>. <a href="pieces/">More</a>' in html
 
 
 def test_abbreviations_get_their_long_form_with_abbr_on(book):
@@ -248,6 +248,30 @@ def test_an_error_names_the_page_zensical_renders(book):
             extensions=[ContextExt(), "vhrd_zensical.code_refs"],
             extension_configs={"vhrd_zensical.code_refs": {"index": "index.json"}},
         )
+
+
+def test_a_term_links_relative_to_the_source_folder_zensical_resolves_it_from(book):
+    class Page:
+        path = "basic/measuring_current.md"
+        url = "basic/measuring_current/"
+
+    class Context(markdown.preprocessors.Preprocessor):
+        page = Page()
+        config = {"docs_dir": "docs"}
+
+        def run(self, lines):
+            return lines
+
+    class ContextExt(markdown.Extension):
+        def extendMarkdown(self, md):
+            md.preprocessors.register(Context(md), "rendering_context", 0)
+
+    html = markdown.markdown(
+        "A [[piece]].",
+        extensions=[ContextExt(), "vhrd_zensical.glossary"],
+        extension_configs={"vhrd_zensical.glossary": {"file": "glossary.toml"}},
+    )
+    assert 'href="../glossary/#term-piece"' in html
 
 
 def test_a_word_naming_two_terms_fails(book):
