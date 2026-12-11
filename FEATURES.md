@@ -48,7 +48,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 
 ## COMMENT - comments and suggestions on a selection
 
-- 🚧 `COMMENT-1` selection-review: readers select text, then "Comment" adds it to a review kept in localStorage per book and one Send opens a prefilled GitHub issue or Discourse topic with every comment; "Suggest a change" opens the source file in the forge's editor. The `vhrd_zensical.comments` extension marks each block with its source file and line (includes name their own file); `extra.vz_comments` names the target; `vz check` fails a malformed one.
+- ✅ `COMMENT-1` selection-review: readers select text, then "Comment" adds it to a review kept in localStorage per book; the review's panel edits, removes, downloads and clears comments, and one Send opens a prefilled GitHub issue or Discourse topic with every comment (past 8000 characters the review goes to the clipboard); sending deletes nothing. "Suggest a change" opens the source file in the forge's editor. The `vhrd_zensical.comments` extension marks each block with its source file and line (includes name their own file); `extra.vz_comments` names the target; `vz check` fails a malformed one. Node tests and headless-Chromium tests.
 
 ## PKG - package and command
 
