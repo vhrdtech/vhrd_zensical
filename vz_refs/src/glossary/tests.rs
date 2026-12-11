@@ -19,13 +19,11 @@ fn a_term_links_to_its_entry() {
 }
 
 #[test]
-fn a_term_links_relative_to_the_referring_page_whatever_the_sites_path() {
+fn a_term_links_relative_to_the_referring_source_folder_whatever_the_sites_path() {
     let href = |dir: &str| glossary().find("piece", dir).unwrap().href;
-    assert_eq!(
-        href("basic/measuring_current/"),
-        "../../glossary/#term-piece"
-    );
-    assert_eq!(href("glossary/"), "./#term-piece");
+    assert_eq!(href("basic/"), "../glossary/#term-piece");
+    assert_eq!(href("basic/measuring/"), "../../glossary/#term-piece");
+    assert_eq!(href(""), "glossary/#term-piece");
     let rooted = BookGlossary::new(Glossary::parse(TWO).unwrap(), "/terms/");
     assert_eq!(
         rooted.find("piece", "guide/").unwrap().href,

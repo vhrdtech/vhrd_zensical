@@ -12,6 +12,14 @@ pub fn page_dir(page: &str, url: Option<&str>) -> String {
     url.map_or_else(|| directory_url(page), |u| url_dir(u).to_owned())
 }
 
+/// The folder of a page's source under the docs folder: `guide/` for `guide/power.md`, empty for `index.md`.
+///
+/// Zensical resolves a relative link in a page's Markdown from this folder, as it does an image's, and rewrites it
+/// for the page's URL: a link the kit writes into Markdown is relative to it, not to [`page_dir`].
+pub fn source_dir(page: &str) -> &str {
+    page.rfind('/').map_or("", |at| &page[..=at])
+}
+
 /// `target`, an address from the site's root (`casts/w.cast`, `glossary/#term-crc`; a leading `/` is the same
 /// root), as a link from a page served in the folder `dir` ([`page_dir`]).
 pub fn relative(dir: &str, target: &str) -> String {
@@ -59,6 +67,13 @@ fn directory_url(page: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_source_folder_is_the_folder_of_the_pages_markdown() {
+        assert_eq!(source_dir("index.md"), "");
+        assert_eq!(source_dir("basic/measuring_current.md"), "basic/");
+        assert_eq!(source_dir("guide/power/index.md"), "guide/power/");
+    }
 
     #[test]
     fn a_pages_folder_comes_from_its_url_else_its_path() {

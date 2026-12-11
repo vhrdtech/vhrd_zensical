@@ -16,8 +16,8 @@ FIXTURES = Path(__file__).resolve().parents[2] / "vz_core" / "tests" / "fixtures
 def test_the_valid_glossary_reads():
     g = _vz.Glossary(str(FIXTURES / "glossary" / "ok.toml"), "glossary/")
     assert g.find("Pieces").href == "glossary/#term-piece"
-    assert g.find("Pieces", "basic/power.md").href == "../../glossary/#term-piece"
-    assert g.find("Pieces", "basic/power.md", "basic/power.html").href == "../glossary/#term-piece"
+    assert g.find("Pieces", "basic/power.md").href == "../glossary/#term-piece"
+    assert g.find("Pieces", "basic/power/index.md").href == "../../glossary/#term-piece"
     assert g.find("crc").key == "term CRC"
 
 

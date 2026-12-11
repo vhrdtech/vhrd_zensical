@@ -1,7 +1,7 @@
 //! The glossary as a book shows it: a term's link and card, and the glossary page's entries.
 //!
 //! `[[term]]` in prose links to the term's entry on the glossary page, `{page}#term-{slug}` written relative to
-//! the referring page ([`crate::url::relative`]), and shows its card on hover. The glossary page holds the line [`PAGE_MARKER`], which becomes every entry in order of name. With the
+//! the referring page's source folder ([`crate::url::source_dir`], [`crate::url::relative`]), and shows its card on hover. The glossary page holds the line [`PAGE_MARKER`], which becomes every entry in order of name. With the
 //! `abbr` extension on, every page also gets each abbreviation's long form ([`crate::abbreviations`]).
 
 use crate::cards::{self, Render, escape};
@@ -72,7 +72,8 @@ impl BookGlossary {
         self.by_name.iter().map(|&i| &self.glossary.terms[i])
     }
 
-    /// The term `form` names, linked from a page served in the folder `dir` ([`crate::url::page_dir`])
+    /// The term `form` names, linked from Markdown in the folder `dir`: a page's source folder
+    /// ([`crate::url::source_dir`]), which Zensical resolves the link from
     ///
     /// # Errors
     ///

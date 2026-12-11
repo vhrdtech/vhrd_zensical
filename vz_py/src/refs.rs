@@ -77,12 +77,12 @@ impl Glossary {
             .map_err(|e| GlossaryError::new_err(e.to_string()))
     }
 
-    /// The term `form` names, linked from `page` (its path under the docs folder) served at `url` (from the site's
-    /// root, when known); `GlossaryError` when none
-    #[pyo3(signature = (form, page = None, url = None))]
-    fn find(&self, form: &str, page: Option<&str>, url: Option<&str>) -> PyResult<Term> {
+    /// The term `form` names, linked from the Markdown of `page`, its path under the docs folder (Zensical rewrites
+    /// the link for the page's URL); `GlossaryError` when none
+    #[pyo3(signature = (form, page = None))]
+    fn find(&self, form: &str, page: Option<&str>) -> PyResult<Term> {
         self.0
-            .find(form, &vz_refs::url::page_dir(page.unwrap_or_default(), url))
+            .find(form, vz_refs::url::source_dir(page.unwrap_or_default()))
             .map(Term)
             .map_err(|e| GlossaryError::new_err(e.to_string()))
     }

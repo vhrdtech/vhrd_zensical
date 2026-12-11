@@ -236,7 +236,7 @@ def test_an_error_names_the_page_zensical_renders(book):
         )
 
 
-def test_a_term_links_relative_to_the_page_zensical_renders(book):
+def test_a_term_links_relative_to_the_source_folder_zensical_resolves_it_from(book):
     class Page:
         path = "basic/measuring_current.md"
         url = "basic/measuring_current/"
@@ -257,7 +257,7 @@ def test_a_term_links_relative_to_the_page_zensical_renders(book):
         extensions=[ContextExt(), "vhrd_zensical.glossary"],
         extension_configs={"vhrd_zensical.glossary": {"file": "glossary.toml"}},
     )
-    assert 'href="../../glossary/#term-piece"' in html
+    assert 'href="../glossary/#term-piece"' in html
 
 
 def test_a_word_naming_two_terms_fails(book):
