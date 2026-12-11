@@ -56,3 +56,4 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `PKG-2` git-install-check: `just package-check` installs the package from git at HEAD in a fresh uv cache and checks `vz --version` and the import; CI runs it.
 - 🚧 `PKG-3` pypi-wheels: prebuilt wheels on PyPI and GitHub releases, built by CI on a tag (`release.yml`), so a book needs no Rust toolchain. Open: the first tag run and the PyPI trusted publisher.
 - ✅ `PKG-4` book-recipe: `vz prep` writes everything a book's settings ask for in one step; `vz build` and `vz serve` run it, then Zensical, from the same environment. The kit pins its tested Zensical as an extra, `vhrd-zensical[zensical]`, so a book's recipe pins one thing.
+- ✅ `PKG-5` assets-listed: `vz check` fails a book that sets `vz_comments`, turns on the casts, comments or review extension, or the `search.highlight` theme feature, without listing the feature's stylesheet and script in `extra_css` and `extra_javascript`.

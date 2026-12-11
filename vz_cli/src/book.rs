@@ -79,6 +79,12 @@ pub(crate) struct Book {
     pub(crate) edit_uri: Option<String>,
     /// `extra.vz_comments`: where readers' comments go, as written ([`vz_core::comments`] reads it)
     pub(crate) comments: Option<Value>,
+    /// `extra_css`: the stylesheets the book registers, as written
+    pub(crate) extra_css: Vec<String>,
+    /// `extra_javascript`: the scripts the book registers, as written
+    pub(crate) extra_javascript: Vec<String>,
+    /// `theme.features`: the theme features the book turns on
+    pub(crate) features: Vec<String>,
     /// `nav`: the pages in click order, as written; empty when the book names none
     pub(crate) nav: Vec<Value>,
     /// `markdown_extensions`, read through [`vz_core::ext`]
@@ -121,6 +127,23 @@ impl Book {
             .and_then(Value::as_table)
             .and_then(|t| t.get(vz_core::comments::KEY))
             .cloned();
+        let strings = |table: &toml::Table, key: &str| -> Vec<String> {
+            table
+                .get(key)
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let features = project
+            .get("theme")
+            .and_then(Value::as_table)
+            .map(|t| strings(t, "features"))
+            .unwrap_or_default();
         let social = project
             .get("extra")
             .and_then(Value::as_table)
@@ -145,6 +168,9 @@ impl Book {
             social,
             edit_uri: string("edit_uri"),
             comments,
+            extra_css: strings(project, "extra_css"),
+            extra_javascript: strings(project, "extra_javascript"),
+            features,
             nav: project
                 .get("nav")
                 .and_then(Value::as_array)
@@ -239,6 +265,16 @@ mod tests {
         assert_eq!(s.image.as_deref(), Some("a.jpg"));
         assert_eq!(s.twitter_image, None);
         assert_eq!(s.alt.as_deref(), Some("A"));
+    }
+
+    #[test]
+    fn registered_files_and_features_are_read() {
+        let b = book(
+            "[project]\nextra_css = [\"a.css\"]\nextra_javascript = [\"b.js\", \"c.js\"]\n[project.theme]\nfeatures = [\"search.highlight\"]\n",
+        );
+        assert_eq!(b.extra_css, ["a.css"]);
+        assert_eq!(b.extra_javascript, ["b.js", "c.js"]);
+        assert_eq!(b.features, ["search.highlight"]);
     }
 
     #[test]

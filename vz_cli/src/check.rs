@@ -1,7 +1,8 @@
 //! `vz check`: the book's frame against its `book_checks.toml` ([`vz_core::frame`]): the nav in level order, a
 //! level on every page, no page twice, no bare `rust` fence beyond the waived counts, no stale generated output,
 //! figures that follow the page's scheme (inlined, classes only, labelled) unless waived, terminal recordings whose
-//! recording and transcript are there; `extra.vz_social` and `extra.vz_comments` settings that cannot work.
+//! recording and transcript are there; `extra.vz_social` and `extra.vz_comments` settings that cannot work; a feature in use whose
+//! stylesheet or script `extra_css` or `extra_javascript` does not list.
 //! Pages are read from the docs folder, so a book that copies pages from other repositories assembles them first;
 //! a page its sources file lists is a copy, and one of a source the book does not pin (`pinned = false`) may hold
 //! fewer bare fences than waived.
@@ -108,6 +109,7 @@ pub(crate) fn run(matches: &ArgMatches) -> Result<Exit, Box<dyn Error>> {
     let book = Book::read(&args.root).map_err(CheckError::Book)?;
     let mut extra = crate::social::problems(&book);
     extra.extend(crate::comments::problems(&book));
+    extra.extend(crate::listed::problems(&book));
     if !problems.is_empty() || !extra.is_empty() {
         print_problems(Paint::stdout(), &problems, &extra);
         return Err(Box::new(CheckError::Problems {

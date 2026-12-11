@@ -312,7 +312,7 @@ The extension marks each block with its source, and the script reads the mark:
 - A selection in a code block gets its code line, in a table its row, and in a paragraph its line. A selection elsewhere gets the block's first line.
 - Suggest a change opens the editor at the address that `repo_url` and `edit_uri` give, at the top of the file. The button shows only when the book has an `edit_uri`.
 
-`vz check` fails on a malformed `vz_comments`, on a `vz_comments` without the extension or without `site_url`, and on a GitHub book that uses the extension without its own `edit_uri` (Zensical's default names the `master` branch). A malformed `vz_comments` also fails the build.
+`vz check` also fails a book that turns on comments, casts, the review or `search.highlight` without listing that feature's two files in `extra_css` and `extra_javascript`, and names the missing entries; a book that sets `vz_comments` but lists neither file would otherwise ship pages no script loads. `vz check` fails on a malformed `vz_comments`, on a `vz_comments` without the extension or without `site_url`, and on a GitHub book that uses the extension without its own `edit_uri` (Zensical's default names the `master` branch). A malformed `vz_comments` also fails the build.
 
 ## Layout
 

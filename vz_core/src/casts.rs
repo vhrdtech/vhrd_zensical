@@ -20,6 +20,9 @@ use crate::frame::Files;
 use std::collections::BTreeSet;
 use std::fmt;
 
+/// The casts extension's id in `markdown_extensions`
+pub const EXTENSION: &str = "vhrd_zensical.casts";
+
 /// The line that opens a block, before the optional ` | caption`
 pub const OPENER: &str = "/// cast";
 

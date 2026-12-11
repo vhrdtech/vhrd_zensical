@@ -10,6 +10,7 @@ mod build;
 mod check;
 mod comments;
 mod home_link;
+mod listed;
 mod prep;
 mod refs;
 mod registry;
