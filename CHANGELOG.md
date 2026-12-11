@@ -17,6 +17,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Fixed
 
+- A glossary term has its card at its first use in a section; later uses there are plain text (REFS-10).
 - `vz_social` no longer overwrites a book's own `main.html`: tags go to a partial, `vz check` names the include (SOCIAL-1).
 - Recordings: the player gets the page's code font, so a wide recording's right edge is no longer clipped (CAST-1).
 

@@ -4,7 +4,8 @@ A reference is a plain link: to the glossary entry, or to the lines on the forge
 (`data-vz-card`, `aria-describedby`), so without the script it still works as a link. Each distinct card is written
 once per page, at the end of the page's content in a `vz-cards` block the stylesheet hides; the script shows a card
 beside its reference on hover, on keyboard focus and on a first tap. A reference in a heading is plain text there, so
-the heading's anchor and its line in the table of contents hold its words alone.
+the heading's anchor and its line in the table of contents hold its words alone. A glossary term has its link and
+card at its first use under an h1 or h2; its later uses under the same heading are plain text.
 
 The cards are assembled by `vhrd_zensical._vz`; their Markdown is rendered here by `render`, a Markdown converter
 with raw HTML off, no images, and links only to `http` and `https` addresses, highlighting code as the site does: a
@@ -117,13 +118,17 @@ def _append(parent: etree.Element, at: int, text: str) -> None:
         prev.tail = (prev.tail or "") + text
 
 
-def _plain(parent: etree.Element) -> None:
-    """The references under `parent` replaced by what they show"""
+def _is_term(el: etree.Element) -> bool:
+    return _is_ref(el) and "vz-term" in (el.get("class") or "").split()
+
+
+def _plain(parent: etree.Element, drop: Callable[[etree.Element], bool] = _is_ref) -> None:
+    """The references under `parent` that `drop` accepts replaced by what they show"""
     i = 0
     while i < len(parent):
         child = parent[i]
-        if not _is_ref(child):
-            _plain(child)
+        if not drop(child):
+            _plain(child, drop)
             i += 1
             continue
         inner = list(child)
@@ -135,8 +140,24 @@ def _plain(parent: etree.Element) -> None:
         i += len(inner)
 
 
+def _first_in_section(root: etree.Element) -> Callable[[etree.Element], bool]:
+    """Accepts a glossary term already used earlier in its section (an h1 or h2 starts one); document order"""
+    seen: set[str] = set()
+    later: set[int] = set()
+    for el in root.iter():
+        if el.tag in ("h1", "h2"):
+            seen.clear()
+        elif _is_term(el):
+            card_id = el.get("data-vz-card")
+            if card_id in seen:
+                later.add(id(el))
+            seen.add(card_id)
+    return lambda el: id(el) in later
+
+
 class _CardsBlock(Treeprocessor):
-    """Makes references in headings plain text, then appends the cards still referenced after the content"""
+    """Makes references in headings plain text, and a glossary term plain after its first use in a section, then
+    appends the cards still referenced after the content"""
 
     def run(self, root: etree.Element) -> None:
         cards = page_cards(self.md)
@@ -145,6 +166,7 @@ class _CardsBlock(Treeprocessor):
         for el in list(root.iter()):
             if el.tag in _HEADINGS:
                 _plain(el)
+        _plain(root, _first_in_section(root))
         used = {el.get("data-vz-card") for el in root.iter() if _is_ref(el)}
         kept = [html for card_id, html in cards.html.items() if card_id in used]
         if kept:

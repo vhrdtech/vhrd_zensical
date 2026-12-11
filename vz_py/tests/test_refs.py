@@ -152,7 +152,7 @@ def test_a_reference_in_a_heading_is_plain_text(book):
 
 
 def test_a_term_is_a_plain_link_naming_its_card(book):
-    html = render(book, "Each of the [[pieces]] and [[the file|piece]].")
+    html = render(book, "Each of the [[pieces]].\n\n## Next\n\nAnd [[the file|piece]].")
     (cid,) = cards(html)
     assert f'<a aria-describedby="{cid}" class="vz-ref vz-term" data-vz-card="{cid}" href="/glossary/#term-piece">pieces</a>' in html
     assert ">the file</a>" in html
@@ -162,8 +162,22 @@ def test_a_term_is_a_plain_link_naming_its_card(book):
 def test_a_card_is_written_once_per_page(book):
     html = render(book, "[`resume_on`], [`TapeWriter::resume_on`] and [[piece]], [[pieces]].")
     assert len(cards(html)) == 2
-    assert html.count('data-vz-card="') == 4
-    assert html.index('class="vz-cards"') > html.index("pieces</a>")
+    assert html.count('data-vz-card="') == 3
+    assert html.index('class="vz-cards"') > html.index("piece</a>")
+
+
+def test_a_term_has_its_card_once_per_section(book):
+    html = render(book, "A [[piece]] and [[pieces]].\n\n### Sub\n\nThe [[piece]].\n\n## Next\n\nThe [[piece]] and [[pieces]].")
+    assert html.count('data-vz-card="') == 2
+    assert html.count("vz-term") == 2
+    assert "<p>A <a" in html and "and pieces.</p>" in html and "<p>The piece.</p>" in html
+    assert len(cards(html)) == 1
+
+
+def test_a_term_in_a_heading_does_not_take_the_card(book):
+    html = render(book, "## The [[piece]]\n\nA [[piece]].")
+    assert html.count('data-vz-card="') == 1
+    assert "<h2>The piece</h2>" in html
 
 
 def test_the_next_page_has_its_own_cards(book):
