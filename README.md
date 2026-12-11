@@ -256,7 +256,7 @@ A book without a `main.html` gets one from `vz prep` that includes the partial; 
 
 ## Comments and suggestions on a selection
 
-Readers can comment on a page's text without leaving the book. Selecting text shows two buttons below it. **Comment** adds the selection to the review, a list of comments that the browser keeps for the book, and **Suggest a change** opens the file that holds the text in the repository's editor. The review collects comments from any page of the book, and one press of Send opens a new GitHub issue or Discourse topic with all of them, filled in for the reader to submit. The kit sends nothing itself and runs no server, and the page makes no request until the reader acts.
+Readers can point at a passage and say what is wrong with it, without leaving the book. Selecting text shows two buttons below it. **Comment** adds the selection to the review, a list of comments that the browser keeps for the book, and **Suggest a change** opens the file that holds the text in the repository's editor. The review collects comments from any page of the book, and one press of Send opens a new GitHub issue or Discourse topic with all of them, filled in for the reader to submit. The kit sends nothing itself and runs no server, and the page makes no request until the reader acts.
 
 ```mermaid
 flowchart LR
