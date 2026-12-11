@@ -125,7 +125,7 @@ fn check_fails_a_planted_step_down() {
         "problem c.md: a basic page in part `Advanced`, whose pages are advanced\n\
          problem c.md: the nav steps down from advanced (b.md) to basic\n"
     );
-    assert_eq!(stderr, "vz: 2 problems in the book's frame\n");
+    assert_eq!(stderr, "vz: 2 problems in the book\n");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -178,4 +178,114 @@ fn check_without_a_frame_file_is_an_error() {
     assert_eq!(code, Some(1), "{stderr}");
     assert!(stderr.starts_with("vz: book_checks.toml: "), "{stderr}");
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A book in order (`PAGES`) served under `/book/`, with the built site `site` (path, HTML) in `site/`
+fn built_book(name: &str, site: &[(&str, &str)]) -> PathBuf {
+    let dir = frame_book(
+        name,
+        r#"[{ "Basic" = ["a.md", "c.md"] }, { "Advanced" = ["b.md"] }]"#,
+        "",
+        &PAGES,
+    );
+    let config = std::fs::read_to_string(dir.join("zensical.toml")).expect("the book was written");
+    std::fs::write(
+        dir.join("zensical.toml"),
+        config.replacen(
+            "[project]\n",
+            "[project]\nsite_url = \"https://example.org/book/\"\n",
+            1,
+        ),
+    )
+    .expect("the scratch book is writable");
+    for (path, html) in site {
+        let path = dir.join("site").join(path);
+        std::fs::create_dir_all(path.parent().expect("a page has a folder"))
+            .expect("the scratch site is writable");
+        std::fs::write(path, html).expect("the scratch site is writable");
+    }
+    dir
+}
+
+fn vz_check_links(dir: &Path) -> (Option<i32>, String, String) {
+    let out = vz()
+        .args(["--color", "never", "check", "--links", "--root"])
+        .arg(dir)
+        .output()
+        .expect("vz runs");
+    (
+        out.status.code(),
+        String::from_utf8(out.stdout).expect("stdout is UTF-8"),
+        String::from_utf8(out.stderr).expect("stderr is UTF-8"),
+    )
+}
+
+const GLOSSARY_PAGE: (&str, &str) = (
+    "glossary/index.html",
+    "<h1 id=\"glossary\">Glossary</h1>\n<p id=\"term-plug\">plug</p>",
+);
+
+#[test]
+fn check_links_names_each_broken_link_its_page_and_line() {
+    let dir = built_book(
+        "links_broken",
+        &[
+            ("index.html", "<a href=\"basic/power/\">Power</a>"),
+            (
+                "basic/power/index.html",
+                "<p>A <a href=\"../../glossary/#term-plug\">plug</a>.</p>\n\
+                 <p><a href=\"../usb/\">USB</a></p>\n\
+                 <p><a href=\"../../glossary/#term-socket\">socket</a></p>\n\
+                 <p><a href=\"/glossary/#term-plug\">plug</a></p>",
+            ),
+            GLOSSARY_PAGE,
+        ],
+    );
+    let (code, stdout, stderr) = vz_check_links(&dir);
+    assert_eq!(code, Some(1), "{stdout}{stderr}");
+    assert_eq!(
+        stdout,
+        "problem basic/power/index.html:2: ../usb/: no file at `basic/usb/` in the site\n\
+         problem basic/power/index.html:3: ../../glossary/#term-socket: `glossary/index.html` has no anchor `term-socket`\n\
+         problem basic/power/index.html:4: /glossary/#term-plug: root-absolute, outside the path `/book/` the site is served under\n"
+    );
+    assert_eq!(stderr, "vz: 3 problems in the book\n");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn check_links_passes_a_site_whose_links_resolve() {
+    let dir = built_book(
+        "links_ok",
+        &[
+            (
+                "index.html",
+                "<a href=\"glossary/#term-plug\">plug</a><a href=\"/book/glossary/\">g</a>\
+                 <a href=\"https://example.org/book/\">home</a><a href=\"https://docs.rs/x\">outside</a>",
+            ),
+            GLOSSARY_PAGE,
+        ],
+    );
+    let (code, stdout, stderr) = vz_check_links(&dir);
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+    assert!(stdout.contains("(2 pages, 3 internal links)"), "{stdout}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn check_links_without_a_built_site_says_to_build_first() {
+    let dir = built_book("links_unbuilt", &[]);
+    let (code, _, stderr) = vz_check_links(&dir);
+    assert_eq!(code, Some(1));
+    assert!(stderr.contains("build the book first"), "{stderr}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn check_external_needs_links() {
+    let out = vz()
+        .args(["--color", "never", "check", "--external"])
+        .output()
+        .expect("vz runs");
+    assert_eq!(out.status.code(), Some(2));
 }

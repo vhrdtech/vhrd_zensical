@@ -23,6 +23,7 @@ Crates sit at the repo root.
 | `vz_core` | core | the book formats: glossary, abbreviations, extension settings, code index schema, stamp markers, the frame file and its check (figures too), the review file; types and parsers, no I/O |
 | `vz_refs` | model | the code index (a slim cargo workspace loader, the index over syn, file entries); code links and glossary terms resolved, their cards assembled; the proofread badge and marks; the CSS and scripts |
 | `vz_stamp` | model | the footer build stamp and its age script |
+| `vz_links` | model | the built site's links: an HTML scan, internal links and anchors resolved against `site_url`, outside links fetched with retries and a cache |
 | `vz_cli` | app | the `vz` command: a library (`vz_cli::main`) and a thin binary |
 | `vz_py` | app | the extension module `vhrd_zensical._vz` and the Python package in `vz_py/python/vhrd_zensical`: thin adapters over `_vz` |
 
@@ -53,6 +54,7 @@ The map in `spirit_level.toml` is the source of truth for layers; `spl check` en
 - All in `[workspace.dependencies]`, `default-features = false`, only the features in use.
 - No bundled C, no `-sys` crate with a native build. Check `cargo tree -e normal,build` when adding one; run `cargo tree -d` and `cargo machete`.
 - `pyo3` and `pyo3-ffi` link the Python C API (`links = "python"`); nothing C is compiled. They are in spl's `no-sys-crates` allow list for that reason.
+- `vz check --external` fetches over `ureq` with rustls and its `ring` provider, never ureq's `rustls` feature (it pulls aws-lc-rs, a cmake build). ring compiles its C and assembly with `cc`; both are in the allow list for that reason.
 - `unsafe_code = "forbid"` holds for every crate, `vz_py` included: pyo3's `#[pymodule]` and `#[pyfunction]` expand to code that compiles under it (pyo3 0.30). No crate is marked unsafe in the map.
 - pyo3 uses `abi3-py312`: one wheel for every CPython from 3.12.
 - The CLI parts come from vhrd_cli by plain git (no `rev`): `vc_build` (`--version`), `vc_ui` (`--color`, error line, exit codes), `vc_complete`. `cargo update -p vc_ui` moves them.

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["vz_core", "vz_refs", "vz_stamp", "vz_cli", "vz_py"]
+members = ["vz_core", "vz_refs", "vz_stamp", "vz_links", "vz_cli", "vz_py"]
 
 [workspace.package]
 version = "0.7.0"
@@ -48,6 +48,15 @@ syn = { version = "3", default-features = false, features = [
   "parsing",
   "printing",
 ] }
+# vz_links's outside links: HTTPS over rustls with ring and the webpki roots; ureq's `rustls` would pull aws-lc-rs
+ureq = { version = "3", default-features = false, features = [
+  "rustls-no-provider",
+  "rustls-webpki-roots",
+] }
+rustls = { version = "0.23", default-features = false, features = [
+  "ring",
+  "std",
+] }
 toml = { version = "1", default-features = false, features = [
   "parse",
   "serde",
@@ -61,6 +70,7 @@ vc_ui = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false
 # workspace crates:
 vz_cli = { path = "vz_cli" }
 vz_core = { path = "vz_core" }
+vz_links = { path = "vz_links" }
 vz_refs = { path = "vz_refs" }
 vz_stamp = { path = "vz_stamp" }
 
