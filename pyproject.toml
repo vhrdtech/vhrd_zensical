@@ -55,4 +55,6 @@ cache-keys = [
   { file = "Cargo.toml" },
   { file = "Cargo.lock" },
   { file = "**/*.rs" },
+  # the scripts and stylesheets the Rust code includes (include_str!)
+  { file = "vz_refs/assets/**" },
 ]
