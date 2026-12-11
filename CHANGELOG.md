@@ -4,6 +4,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-11
+
 ### Added
 
 - `vz check --links` fails a built site's broken internal link or anchor; `--external` tries outside links (FRAME-3).
