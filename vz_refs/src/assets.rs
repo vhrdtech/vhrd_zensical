@@ -1,13 +1,13 @@
 //! The files a book serves beside its pages.
 //!
-//! They are the stylesheets and scripts of the cards, code, review marks, figures, search clear button and
-//! terminal recordings, with the asciinema-player the recordings' script loads. `vz` writes them into the book's docs folder at every build; they never belong in git. The book registers
+//! They are the stylesheets and scripts of the cards, code, review marks, figures, search clear button, terminal
+//! recordings and comments on a selection, with the asciinema-player the recordings' script loads. `vz` writes them into the book's docs folder at every build; they never belong in git. The book registers
 //! them in `zensical.toml`:
 //!
 //! ```toml
 //! [project]
-//! extra_css = ["stylesheets/vz-refs.css", "stylesheets/vz-code.css", "stylesheets/vz-review.css", "stylesheets/vz-figures.css", "stylesheets/vz-search-clear.css", "stylesheets/vz-casts.css"]
-//! extra_javascript = ["javascripts/vz-refs.js", "javascripts/vz-review.js", "javascripts/vz-search-clear.js", "javascripts/vz-casts.js"]
+//! extra_css = ["stylesheets/vz-refs.css", "stylesheets/vz-code.css", "stylesheets/vz-review.css", "stylesheets/vz-figures.css", "stylesheets/vz-search-clear.css", "stylesheets/vz-casts.css", "stylesheets/vz-comments.css"]
+//! extra_javascript = ["javascripts/vz-refs.js", "javascripts/vz-review.js", "javascripts/vz-search-clear.js", "javascripts/vz-casts.js", "javascripts/vz-comments.js"]
 //! ```
 //!
 //! The player's script, stylesheet and licence ([`PLAYER_SCRIPT`], [`PLAYER_CSS`], [`PLAYER_LICENSE`]) are not
@@ -97,6 +97,20 @@ pub const CASTS_SCRIPT: Asset = Asset {
     text: include_str!("../assets/vz-casts.js"),
 };
 
+/// The buttons beside a selection, the review's counter and its panel: pills, colours from the theme's variables
+pub const COMMENTS_CSS: Asset = Asset {
+    path: "stylesheets/vz-comments.css",
+    what: "the comments' stylesheet",
+    text: include_str!("../assets/vz-comments.css"),
+};
+
+/// The script that offers "Comment" and "Suggest a change" on a selection and keeps the review ([`crate::comments`])
+pub const COMMENTS_SCRIPT: Asset = Asset {
+    path: "javascripts/vz-comments.js",
+    what: "the comments' script",
+    text: include_str!("../assets/vz-comments.js"),
+};
+
 /// The asciinema-player release the kit vendors (`assets/asciinema-player`, Apache-2.0)
 pub const PLAYER_VERSION: &str = "3.18.0";
 
@@ -131,7 +145,7 @@ pub const PLAYER_LICENSE: Asset = Asset {
 };
 
 /// Every asset, in the order a report lists them
-pub const ALL: [Asset; 13] = [
+pub const ALL: [Asset; 15] = [
     CARD_CSS,
     CARD_SCRIPT,
     CODE_CSS,
@@ -142,6 +156,8 @@ pub const ALL: [Asset; 13] = [
     SEARCH_CLEAR_SCRIPT,
     CASTS_CSS,
     CASTS_SCRIPT,
+    COMMENTS_CSS,
+    COMMENTS_SCRIPT,
     PLAYER_SCRIPT,
     PLAYER_CSS,
     PLAYER_LICENSE,
@@ -284,6 +300,42 @@ mod tests {
     fn the_search_clear_stylesheet_styles_the_button_the_script_writes() {
         assert!(SEARCH_CLEAR_SCRIPT.text.contains("\"vz-search-clear\""));
         assert!(SEARCH_CLEAR_CSS.text.contains("button.vz-search-clear"));
+    }
+
+    #[test]
+    fn the_comments_stylesheet_styles_what_the_script_writes() {
+        let script = COMMENTS_SCRIPT.text;
+        for class in [
+            "vz-comments-pill",
+            "vz-comments-primary",
+            "vz-comments-bar",
+            "vz-comments-counter",
+            "vz-comments-panel",
+            "vz-comments-head",
+            "vz-comments-warn",
+            "vz-comments-status",
+            "vz-comments-list",
+            "vz-comments-item",
+            "vz-comments-place",
+            "vz-comments-quote",
+            "vz-comments-src",
+            "vz-comments-label",
+            "vz-comments-note",
+            "vz-comments-empty",
+            "vz-comments-actions",
+        ] {
+            assert!(
+                script.contains(&format!("\"{class}")),
+                "the script lacks {class}"
+            );
+            assert!(
+                COMMENTS_CSS.text.contains(&format!(".{class}")),
+                "the stylesheet lacks .{class}"
+            );
+        }
+        // the settings' holder the extension writes
+        assert!(script.contains("div.vz-comments[data-vz-comments]"));
+        assert!(script.contains("[data-vz-src]"));
     }
 
     #[test]

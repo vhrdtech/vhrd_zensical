@@ -75,6 +75,10 @@ pub(crate) struct Book {
     pub(crate) site_url: Option<String>,
     /// `extra.vz_social`: the book wants link previews (`vz prep` writes the theme override)
     pub(crate) social: Option<Social>,
+    /// `edit_uri`: the docs folder in the forge's editor, as the book writes it
+    pub(crate) edit_uri: Option<String>,
+    /// `extra.vz_comments`: where readers' comments go, as written ([`vz_core::comments`] reads it)
+    pub(crate) comments: Option<Value>,
     /// `nav`: the pages in click order, as written; empty when the book names none
     pub(crate) nav: Vec<Value>,
     /// `markdown_extensions`, read through [`vz_core::ext`]
@@ -112,6 +116,11 @@ impl Book {
             .and_then(|t| t.get("vz_home_link"))
             .and_then(Value::as_bool)
             .unwrap_or(false);
+        let comments = project
+            .get("extra")
+            .and_then(Value::as_table)
+            .and_then(|t| t.get(vz_core::comments::KEY))
+            .cloned();
         let social = project
             .get("extra")
             .and_then(Value::as_table)
@@ -134,6 +143,8 @@ impl Book {
             home_link,
             site_url: string("site_url"),
             social,
+            edit_uri: string("edit_uri"),
+            comments,
             nav: project
                 .get("nav")
                 .and_then(Value::as_array)
@@ -150,6 +161,11 @@ impl Book {
     /// A setting has the wrong type.
     pub(crate) fn settings(&self) -> Result<vz_core::ext::Settings, vz_core::ext::SettingsError> {
         vz_core::ext::Settings::from_toml(&self.markdown_extensions)
+    }
+
+    /// Whether the book turns on the Markdown extension `id`
+    pub(crate) fn has_extension(&self, id: &str) -> bool {
+        self.markdown_extensions.contains_key(id)
     }
 
     /// A path relative to the docs folder, as a path relative to the root

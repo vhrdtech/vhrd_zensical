@@ -46,6 +46,10 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 
 - ✅ `CAST-1` live-recordings: a `/// cast` block names an asciicast v2 recording and its transcript; the `vhrd_zensical.casts` extension shows the transcript as a `console` block, and `vz-casts.js` replaces it in view with the vendored asciinema-player 3.18.0 (wide screens, no reduced motion; autoplay, loop, 2 s idle limit), in the page's code colours, light and dark. `vz prep` and `vz assets` write the player; `vz check` fails a missing or unfit recording or transcript.
 
+## COMMENT - comments and suggestions on a selection
+
+- ✅ `COMMENT-1` selection-review: readers select text, then "Comment" adds it to a review kept in localStorage per book; the review's panel edits, removes, downloads and clears comments, and one Send opens a prefilled GitHub issue or Discourse topic with every comment (past 8000 characters the review goes to the clipboard); sending deletes nothing. "Suggest a change" opens the source file in the forge's editor. The `vhrd_zensical.comments` extension marks each block with its source file and line (includes name their own file); `extra.vz_comments` names the target; `vz check` fails a malformed one. Node tests and headless-Chromium tests.
+
 ## PKG - package and command
 
 - ✅ `PKG-1` one-wheel: the package `vhrd-zensical` carries the extension module `vhrd_zensical._vz` and the console script `vz` (`vz_cli`), one version; `vz` has `--version`, `--color`, completion and a self-registering command registry.

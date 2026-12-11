@@ -10,6 +10,9 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - `/// cast` blocks: a terminal recording plays in place of its transcript, via self-hosted asciinema-player (CAST-1).
 - `vz check` fails a missing or unfit recording or transcript a page names (CAST-1).
 - The copy button on a `console` block with prompts copies only its commands, continuation lines included (LEX-1).
+- Extension `vhrd_zensical.comments` marks each block with its source file and line, includes too (COMMENT-1).
+- `extra.vz_comments` names a GitHub repository or Discourse forum for readers' comments; `vz check` checks it (COMMENT-1).
+- Selected text offers Comment, collected in a review sent as one prefilled issue or topic, and Suggest a change (COMMENT-1).
 
 ### Fixed
 

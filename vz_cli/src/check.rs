@@ -1,7 +1,7 @@
 //! `vz check`: the book's frame against its `book_checks.toml` ([`vz_core::frame`]): the nav in level order, a
 //! level on every page, no page twice, no bare `rust` fence beyond the waived counts, no stale generated output,
 //! figures that follow the page's scheme (inlined, classes only, labelled) unless waived, terminal recordings whose
-//! recording and transcript are there.
+//! recording and transcript are there; `extra.vz_social` and `extra.vz_comments` settings that cannot work.
 //! Pages are read from the docs folder, so a book that copies pages from other repositories assembles them first;
 //! a page its sources file lists is a copy, and one of a source the book does not pin (`pinned = false`) may hold
 //! fewer bare fences than waived.
@@ -105,11 +105,13 @@ impl Error for CheckError {
 pub(crate) fn run(matches: &ArgMatches) -> Result<Exit, Box<dyn Error>> {
     let args = Args::from_arg_matches(matches)?;
     let (checked, problems) = check(&args.root)?;
-    let social = crate::social::problems(&Book::read(&args.root).map_err(CheckError::Book)?);
-    if !problems.is_empty() || !social.is_empty() {
-        print_problems(Paint::stdout(), &problems, &social);
+    let book = Book::read(&args.root).map_err(CheckError::Book)?;
+    let mut extra = crate::social::problems(&book);
+    extra.extend(crate::comments::problems(&book));
+    if !problems.is_empty() || !extra.is_empty() {
+        print_problems(Paint::stdout(), &problems, &extra);
         return Err(Box::new(CheckError::Problems {
-            count: problems.len() + social.len(),
+            count: problems.len() + extra.len(),
         }));
     }
     report(Paint::stdout(), &checked);
@@ -252,9 +254,9 @@ fn generated(book: &Book) -> Result<Vec<String>, CheckError> {
     clippy::print_stdout,
     reason = "the problems are the command's own report, printed in this one place"
 )]
-fn print_problems(paint: Paint, problems: &[Problem], social: &[String]) {
+fn print_problems(paint: Paint, problems: &[Problem], extra: &[String]) {
     let word = paint.err("problem");
-    for p in social {
+    for p in extra {
         // spirit-level: allow(print-in-library) as below
         println!("{word} {p}");
     }

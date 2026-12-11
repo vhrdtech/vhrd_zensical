@@ -73,7 +73,7 @@ fn front_matter(lines: &[&str]) -> usize {
 }
 
 /// The path a snippet line includes: `--8<-- "path"`
-fn snippet(line: &str) -> Option<&str> {
+pub(crate) fn snippet(line: &str) -> Option<&str> {
     let rest = line.strip_prefix("--8<--")?.trim();
     rest.strip_prefix('"')?
         .strip_suffix('"')
