@@ -34,19 +34,13 @@ from markdown.treeprocessors import Treeprocessor
 
 from vhrd_zensical import _vz, card
 from vhrd_zensical._vz import ReviewError
+from vhrd_zensical.comments import appended as _appended
 
 __all__ = ["ReviewError", "makeExtension"]
 
 load = card.loader(_vz.Review)
 
 _HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
-# blocks the kit and Python-Markdown append after the content: no section's text
-_APPENDED = {"vz-cards", "footnote"}
-
-
-def _appended(el: etree.Element) -> bool:
-    return bool(_APPENDED.intersection((el.get("class") or "").split()))
-
 
 class Proofread(Treeprocessor):
     """Writes the page's badge and its sections' marks"""

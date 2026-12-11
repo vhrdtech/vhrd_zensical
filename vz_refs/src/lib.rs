@@ -10,6 +10,7 @@
 //! - [`abbreviations`]: the abbreviations file as `abbr` definitions on every page.
 //! - [`casts`]: a page's terminal recording blocks written as figures, the transcript as a `console` fence.
 //! - [`review`]: a page's proofreading badge and its sections' review marks, from the review file.
+//! - [`comments`]: each block's source file and line, and the settings a page's comment and suggestion buttons read.
 //! - [`cards`]: what every card shares: its id, frame and parts, and the [`cards::Render`] the caller brings.
 //! - [`page`]: where on its page a failing reference is written.
 //! - [`assets`]: the cards' stylesheet and script, the code colours and the review marks' files, which a book registers as `extra_css` and
@@ -24,6 +25,7 @@ pub mod assets;
 pub mod cards;
 pub mod casts;
 pub mod code_index;
+pub mod comments;
 pub mod glossary;
 pub mod links;
 pub mod md_blocks;

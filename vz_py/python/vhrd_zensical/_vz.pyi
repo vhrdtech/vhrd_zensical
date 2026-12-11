@@ -20,6 +20,7 @@ class CodeRefError(RefError): ...
 class AbbreviationError(RefError): ...
 class ReviewError(RefError): ...
 class CastError(RefError): ...
+class CommentsError(RefError): ...
 
 def main(argv: list[str] | None = None) -> int:
     """Run ``vz`` with ``argv`` (program name first; ``sys.argv`` when omitted) and return its exit status."""
@@ -86,3 +87,22 @@ def expand_casts(lines: list[str], docs: str, page: str, url: str | None = None)
 class Review:
     def __init__(self, file: str) -> None: ...
     def page(self, page: str) -> ReviewPage | None: ...
+
+COMMENTS_KEY: str
+
+def comments_settings(
+    setting: str | None,
+    repo_url: str | None,
+    edit_uri: str | None,
+    docs_dir: str,
+    page: str,
+    url: str,
+    site_url: str | None = None,
+    site_name: str | None = None,
+) -> str | None:
+    """The JSON text a page carries in ``data-vz-comments``; ``setting`` is ``extra.vz_comments`` as JSON. ``None``
+    when there is nothing to offer"""
+
+def block_sources(root: str, bases: list[str], docs_dir: str, page: str, count: int) -> list[str] | None:
+    """The ``path:line`` mark of each of the ``count`` top-level blocks of the page; ``None`` when its Markdown does
+    not split into ``count`` blocks"""
