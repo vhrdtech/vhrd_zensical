@@ -254,6 +254,66 @@ A book without a `main.html` gets one from `vz prep` that includes the partial; 
 - Keep the subject inside the centre 627 × 627 square: LinkedIn and WhatsApp crop to it.
 - Telegram caches a preview. After a change, refresh it with @WebpageBot.
 
+## Comments and suggestions on a selection
+
+Readers can comment on a page's text without leaving the book. Selecting text shows two buttons below it. **Comment** adds the selection to the review, a list of comments that the browser keeps for the book, and **Suggest a change** opens the file that holds the text in the repository's editor. The review collects comments from any page of the book, and one press of Send opens a new GitHub issue or Discourse topic with all of them, filled in for the reader to submit. The kit sends nothing itself and runs no server, and the page makes no request until the reader acts.
+
+```mermaid
+flowchart LR
+  S["selected text"] -->|Comment| R["review<br/>(the browser's localStorage)"]
+  S -->|Suggest a change| E["source file in the<br/>repository's editor"]
+  R -->|Send| T["new GitHub issue or<br/>Discourse topic, filled in"]
+  R -->|Download| D["review as a .md file"]
+```
+
+The book names where the review goes, turns on the extension, and lists the files that `vz prep` and `vz assets` write:
+
+```toml
+[project]
+site_url = "https://books.example/demo/"
+repo_url = "https://github.com/OWNER/REPO"
+edit_uri = "edit/main/docs/"
+extra_css = ["stylesheets/vz-comments.css"]
+extra_javascript = ["javascripts/vz-comments.js"]
+
+[project.extra]
+vz_comments = { github = "OWNER/REPO", labels = ["docs"] }
+
+[project.markdown_extensions."vhrd_zensical.comments"]
+```
+
+A book names one target in `vz_comments`, a GitHub repository or a Discourse forum:
+
+| Key | Value | Required |
+|---|---|---|
+| `github` | The repository that receives the issue, as `OWNER/REPO` | Yes, for GitHub |
+| `labels` | Labels for the issue, as a list of names | No |
+| `discourse` | The forum, as `{ url = "https://forum.example.org", category = "docs" }`; the category is optional | Yes, for Discourse |
+
+A book with an `edit_uri` but no `vz_comments` gets only Suggest a change.
+
+### How the review works
+
+- The review lives in the browser's localStorage under the book's `site_url`, so books on one site keep separate reviews. Every change of a note is saved at once, and closing the tab or the browser loses nothing.
+- The counter at the bottom right of each page opens the review's panel. Each comment there shows its quote, a link back to its spot, its source file and line, and its note, which the reader can edit or remove.
+- Send opens the form in the same tab. The title names the book and the number of comments. For each comment, the body holds the page link with a text fragment (`#:~:text=`), the nearest heading, the quote, the source file and line, and the note.
+- Sending deletes nothing. The panel marks the review as sent, and as changed after a later edit; Send again opens a new form. Clear removes the review after asking first.
+- A review longer than an address can hold (8000 characters) goes to the clipboard, and the form opens with a line that says to paste it. Where the page may not use the clipboard, the panel shows the text to copy.
+- Download saves the review as a Markdown file at any time.
+- Where the browser keeps nothing (storage turned off, blocked, or full), the panel says so as soon as it opens, before the reader writes a note. The comments then last until the reader leaves or reloads the page.
+- After a selection made with the keyboard, Tab reaches the buttons and Escape hides them. On a touch screen the buttons sit below the selection, so the selection's own menu above it stays usable.
+- GitHub applies the labels only when the person who submits the issue may set labels in the repository.
+
+### Where the source line comes from
+
+The extension marks each block with its source, and the script reads the mark:
+
+- Each top-level block carries the file that holds its Markdown, from the project root, and its first line: `data-vz-src="docs/usage.md:12"`. A block that a snippet line (`--8<--`) includes names the included file and its own line there.
+- A selection in a code block gets its code line, in a table its row, and in a paragraph its line. A selection elsewhere gets the block's first line.
+- Suggest a change opens the editor at the address that `repo_url` and `edit_uri` give, at the top of the file. The button shows only when the book has an `edit_uri`.
+
+`vz check` fails on a malformed `vz_comments`, on a `vz_comments` without the extension or without `site_url`, and on a GitHub book that uses the extension without its own `edit_uri` (Zensical's default names the `master` branch). A malformed `vz_comments` also fails the build.
+
 ## Layout
 
 | Crate | What |
