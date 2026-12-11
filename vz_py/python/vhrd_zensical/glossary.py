@@ -54,7 +54,8 @@ class GlossaryPage(Preprocessor):
         self.glossary = glossary
 
     def run(self, lines: list[str]) -> list[str]:
-        return self.glossary.expand(lines, card.render, "abbr" in self.md.parser.blockprocessors)
+        abbr = "abbr" in self.md.parser.blockprocessors
+        return self.glossary.expand(lines, card.render, abbr, card.page(self.md))
 
 
 class GlossaryExtension(Extension):

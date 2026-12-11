@@ -93,14 +93,18 @@ impl Glossary {
         BookGlossary::card(card_id, &term.0, &PyRender(render))
     }
 
-    /// A page's lines with the glossary marker made the entries; with `abbr`, the long forms appended
+    /// A page's lines with the glossary marker made the entries, their chapter links written from the Markdown of
+    /// `page`, its path under the docs folder; with `abbr`, the long forms appended
+    #[pyo3(signature = (lines, render, abbr, page = None))]
     fn expand(
         &self,
         lines: Vec<String>,
         render: &Bound<'_, PyAny>,
         abbr: bool,
+        page: Option<&str>,
     ) -> PyResult<Vec<String>> {
-        self.0.expand(lines, &PyRender(render), abbr)
+        let dir = vz_refs::url::source_dir(page.unwrap_or_default());
+        self.0.expand(lines, dir, &PyRender(render), abbr)
     }
 }
 

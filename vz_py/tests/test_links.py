@@ -1,4 +1,5 @@
-"""`vz check --links` on a test book Zensical built under a path: glossary links resolve, a broken anchor fails."""
+"""`vz check --links` on a test book Zensical built under a path: glossary and chapter links resolve, a broken anchor
+fails."""
 
 import subprocess
 import sys
@@ -17,7 +18,9 @@ def write_book(root):
         "---\nlevel: basic\n---\n\n# Power\n\nA [[plug]] feeds it.\n\nSee [the socket](../glossary.md#term-socket).\n"
     )
     (docs / "glossary.md").write_text("---\nlevel: basic\n---\n\n# Glossary\n\n<!-- glossary -->\n")
-    (docs / "glossary.toml").write_text('[[term]]\nname = "plug"\nshort = "What goes in."\n')
+    (docs / "glossary.toml").write_text(
+        '[[term]]\nname = "plug"\nshort = "What goes in."\nchapter = "../basic/power/"\n'
+    )
     (root / "zensical.toml").write_text(
         """[project]
 site_name = "Demo book"
@@ -43,6 +46,11 @@ def built(tmp_path_factory):
 def test_a_term_links_relative_to_its_page(built):
     html = (built / "site/basic/power/index.html").read_text()
     assert 'href="../../glossary/#term-plug"' in html
+
+
+def test_a_chapter_links_relative_to_the_glossary_page(built):
+    html = (built / "site/glossary/index.html").read_text()
+    assert 'href="../basic/power/">More</a>' in html
 
 
 def test_check_links_names_only_the_broken_anchor(built):

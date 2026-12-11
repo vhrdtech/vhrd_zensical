@@ -111,8 +111,17 @@ impl BookGlossary {
         Ok(cards::frame(card_id, "term", &body))
     }
 
-    /// A page's lines with each [`PAGE_MARKER`] line made the glossary's entries; with `abbr`, every
-    /// abbreviation's long form appended as an `abbr` definition
+    /// The link to `t`'s chapter, written relative to the glossary page's URL, from the source folder `dir`
+    fn chapter_href(&self, t: &Term, dir: &str) -> Option<String> {
+        let page = crate::url::page_dir("", Some(&self.page));
+        t.chapter
+            .as_deref()
+            .map(|c| crate::url::relative(dir, &crate::url::join(&page, c)))
+    }
+
+    /// A page's lines with each [`PAGE_MARKER`] line made the glossary's entries, their chapter links written from
+    /// the page's source folder `dir` ([`crate::url::source_dir`]); with `abbr`, every abbreviation's long form
+    /// appended as an `abbr` definition
     ///
     /// # Errors
     ///
@@ -120,6 +129,7 @@ impl BookGlossary {
     pub fn expand<R: Render>(
         &self,
         lines: Vec<String>,
+        dir: &str,
         render: &R,
         abbr: bool,
     ) -> Result<Vec<String>, R::Error> {
@@ -130,7 +140,7 @@ impl BookGlossary {
                 continue;
             }
             for t in self.terms() {
-                out.push(entry(t, render)?);
+                out.push(entry(t, self.chapter_href(t, dir), render)?);
                 out.push(String::new());
             }
         }
@@ -152,16 +162,14 @@ impl BookGlossary {
     }
 }
 
-/// A term's entry on the glossary page, with its anchor and a link to its chapter
-fn entry<R: Render>(t: &Term, render: &R) -> Result<String, R::Error> {
+/// A term's entry on the glossary page, with its anchor and a link to its chapter at `chapter`
+fn entry<R: Render>(t: &Term, chapter: Option<String>, render: &R) -> Result<String, R::Error> {
     let mut name = escape(&t.name);
     if let Some(long) = &t.long {
         name = format!("{name} ({})", escape(long));
     }
-    let more = t
-        .chapter
-        .as_deref()
-        .map(|c| format!(r#" <a href="{}">More</a>"#, escape(c)))
+    let more = chapter
+        .map(|c| format!(r#" <a href="{}">More</a>"#, escape(&c)))
         .unwrap_or_default();
     Ok(format!(
         r#"<p class="vz-gloss" id="term-{}"><strong>{name}</strong>: {}{more}</p>"#,

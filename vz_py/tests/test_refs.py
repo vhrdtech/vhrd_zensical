@@ -189,7 +189,7 @@ def test_the_glossary_page_lists_every_entry(book):
     html = render(book, "# Glossary\n\n<!-- glossary -->\n")
     assert html.index('id="term-crc"') < html.index('id="term-piece"')
     assert "<strong>CRC (cyclic redundancy check)</strong>: A checksum." in html
-    assert 'written in <code>blocks</code>. <a href="../pieces/">More</a>' in html
+    assert 'written in <code>blocks</code>. <a href="pieces/">More</a>' in html
 
 
 def test_abbreviations_get_their_long_form_with_abbr_on(book):

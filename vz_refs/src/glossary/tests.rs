@@ -43,14 +43,14 @@ fn a_card_shows_the_name_long_form_and_definition() {
 #[test]
 fn the_marker_becomes_every_entry_in_order_of_name() {
     let lines = vec!["# Glossary".to_owned(), format!("  {PAGE_MARKER} ")];
-    let out = glossary().expand(lines, &Plain, false).unwrap();
+    let out = glossary().expand(lines, "", &Plain, false).unwrap();
     assert_eq!(
         out,
         [
             "# Glossary",
             r#"<p class="vz-gloss" id="term-crc"><strong>CRC (cyclic redundancy check)</strong>: A &lt;checksum&gt;.</p>"#,
             "",
-            r#"<p class="vz-gloss" id="term-piece"><strong>piece</strong>: One file. <a href="../pieces/">More</a></p>"#,
+            r#"<p class="vz-gloss" id="term-piece"><strong>piece</strong>: One file. <a href="pieces/">More</a></p>"#,
             "",
         ]
     );
@@ -59,7 +59,7 @@ fn the_marker_becomes_every_entry_in_order_of_name() {
 #[test]
 fn with_abbr_every_page_gets_the_long_forms() {
     let out = glossary()
-        .expand(vec!["x".to_owned()], &Plain, true)
+        .expand(vec!["x".to_owned()], "", &Plain, true)
         .unwrap();
     assert_eq!(out, ["x", "", "*[CRC]: cyclic redundancy check"]);
 }

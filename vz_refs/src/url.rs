@@ -48,6 +48,34 @@ pub fn relative(dir: &str, target: &str) -> String {
     out
 }
 
+/// `link`, relative to the folder `dir`, as an address from the site's root.
+///
+/// `intro/limits/` for `../intro/limits/` from `glossary/`. Each `..` above the root stays in front, for the link
+/// check to name.
+pub fn join(dir: &str, link: &str) -> String {
+    let (path, tail) = link
+        .find(['#', '?'])
+        .map_or((link, ""), |at| link.split_at(at));
+    let mut out: Vec<&str> = dir.split('/').filter(|s| !s.is_empty()).collect();
+    let mut above = 0;
+    for segment in path.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                if out.pop().is_none() {
+                    above += 1;
+                }
+            }
+            s => out.push(s),
+        }
+    }
+    let mut joined = "../".repeat(above) + &out.join("/");
+    if !out.is_empty() && matches!(path.rsplit('/').next(), Some("" | "." | "..")) {
+        joined.push('/');
+    }
+    joined + tail
+}
+
 /// The folder part of a page URL: `guide/power/` of `guide/power/`, `guide/` of `guide/power.html`
 fn url_dir(url: &str) -> &str {
     let url = url.trim_start_matches('/');
@@ -67,6 +95,19 @@ fn directory_url(page: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_joins_its_folder_into_an_address_from_the_root() {
+        assert_eq!(join("glossary/", "../intro/limits/"), "intro/limits/");
+        assert_eq!(
+            join("glossary/", "../intro/limits/#why"),
+            "intro/limits/#why"
+        );
+        assert_eq!(join("guide/", "power.html"), "guide/power.html");
+        assert_eq!(join("guide/", "./"), "guide/");
+        assert_eq!(join("guide/", "#top"), "guide/#top");
+        assert_eq!(join("", "../x/"), "../x/");
+    }
 
     #[test]
     fn a_source_folder_is_the_folder_of_the_pages_markdown() {
