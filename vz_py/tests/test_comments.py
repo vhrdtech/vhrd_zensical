@@ -63,7 +63,12 @@ class Marks(HTMLParser):
 
 
 # the comments' stylesheet and script, as a book registers them (`vz assets` writes them)
-SCRIPTS = 'extra_css = ["stylesheets/vz-comments.css"]\nextra_javascript = ["javascripts/vz-comments.js"]\n'
+SCRIPTS = """extra_css = ["stylesheets/vz-comments.css"]
+extra_javascript = ["javascripts/vz-comments.js"]
+
+[project.theme]
+features = ["navigation.instant"]
+"""
 
 
 def write_book(root, extra, *, scripts=False):

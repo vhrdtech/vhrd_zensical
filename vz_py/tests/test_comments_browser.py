@@ -118,6 +118,14 @@ def test_a_review_over_two_pages_opens_one_prefilled_issue(site, browser):
     b.type("Keyboard note.")
     assert b.js("document.querySelector('.vz-comments-counter').textContent") == "Review · 4"
 
+    # a page change through the theme's instant navigation closes the panel, as a reload does
+    b.js("document.querySelector('.md-nav a[href$=\"usage/\"]').click()")
+    b.wait("document.querySelector('.md-content h1')?.textContent.startsWith('Usage')", "the usage page")
+    assert b.js("location.href") == site + "usage/", "instant navigation, no reload"
+    assert b.js("document.querySelector('#vz-comments-panel').hidden"), "the panel closed with the page change"
+    assert b.js("document.querySelector('.vz-comments-counter').textContent") == "Review · 4"
+    b.click(".vz-comments-counter")
+
     b.call("Fetch.enable", patterns=[{"urlPattern": "https://github.com/*"}])
     b.click(".vz-comments-primary")
     paused = b.event("Fetch.requestPaused")

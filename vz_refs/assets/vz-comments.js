@@ -1010,6 +1010,9 @@
       ui.store = new Store(localStorageOrNull(), key);
     }
     ensureFrame();
+    // the theme's instant navigation keeps the body: a new page closes the panel, as a reload does
+    ui.panel.hidden = true;
+    ui.copyText = null;
     render(null);
   }
 
