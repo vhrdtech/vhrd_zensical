@@ -1,13 +1,15 @@
 //! The board snapshot, `NAME.board.toml`: what a board diagram draws, taken from the board file.
 //!
 //! `vz board pull` writes it from a `.kicad_pcb`; the book keeps it in git, so its build never reads the board.
-//! Lengths are millimetres in the board file's coordinates (x to the right, y down, seen from the top); angles are
-//! degrees, counterclockwise seen from the top.
+//! Lengths are millimetres from the board's place origin (`KiCad`'s drill and place file origin, as the fab
+//! drawings and the position files measure), x to the right, y down, seen from the top; angles are degrees,
+//! counterclockwise seen from the top.
 //!
 //! ```toml
 //! format = 1
 //! board = "b153b/b153b_portwright.kicad_pcb"   # the board file as pull read it
 //! sha256 = "9f86d081...0f00a08"                # its SHA-256, 64 hex digits
+//! origin = [143.6175, 124.7]                   # the place origin in the board file's coordinates; [0, 0] if left out
 //!
 //! [outline]                                    # the board's edge: one closed loop
 //! start = [0.0, 0.0]
@@ -25,7 +27,7 @@
 //! ref = "J401"                                 # its reference, unique
 //! value = "USB4105-GF-A"
 //! library = "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal"
-//! side = "front"                               # front or back
+//! side = "back"                                # front when left out
 //! at = [20.0, 18.5]                            # its origin on the board
 //! rotation = 180.0
 //! body = [[-4.47, -3.6], [4.47, 3.6]]          # its body's box, local: from its fab drawing, else its courtyard
@@ -34,7 +36,7 @@
 //!
 //! [[region]]                                   # a labelled polygon of the Rooms or Blocks layers
 //! layer = "blocks"                             # rooms or blocks
-//! side = "front"
+//! side = "back"                                # front when left out
 //! label = "USB Hub"                            # several polygons may share a label
 //! points = [[5.0, 5.0], [15.0, 5.0], [15.0, 12.0], [5.0, 12.0]]
 //! ```
@@ -51,7 +53,7 @@ use super::{Deg, Layer, Mm, Point, Side, is_line, is_name};
 use crate::FILE_BYTES_MAX;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 /// The version of the file's layout; a file of another is refused
 pub const FORMAT: u32 = 1;
@@ -75,6 +77,9 @@ pub struct Snapshot {
     pub board: String,
     /// The board file's SHA-256, 64 lowercase hex digits
     pub sha256: String,
+    /// Where the snapshot's `[0, 0]` lies in the board file's own coordinates: its place origin
+    #[serde(default = "Point::zero", skip_serializing_if = "Point::is_zero")]
+    pub origin: Point,
     /// The board's edge
     pub outline: Loop,
     /// Loops cut out of the board
@@ -132,6 +137,7 @@ pub struct Footprint {
     #[serde(default)]
     pub library: String,
     /// The side it sits on
+    #[serde(default)]
     pub side: Side,
     /// Its origin on the board
     pub at: Point,
@@ -229,12 +235,25 @@ pub enum PadShape {
     Custom,
 }
 
+impl fmt::Display for PadShape {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Circle => "circle",
+            Self::Rect => "rect",
+            Self::Oval => "oval",
+            Self::RoundRect => "roundrect",
+            Self::Custom => "custom",
+        })
+    }
+}
+
 /// A labelled polygon of the Rooms or Blocks layers
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Region {
     /// The layer it is on
     pub layer: Layer,
     /// The side it is on
+    #[serde(default)]
     pub side: Side,
     /// Its label, one line; several regions may share one
     pub label: String,
@@ -243,7 +262,7 @@ pub struct Region {
 }
 
 /// The file as written: the snapshot and its format
-#[derive(Serialize, Deserialize)]
+#[derive(Deserialize)]
 struct File<S> {
     format: u32,
     #[serde(flatten)]
@@ -405,12 +424,44 @@ impl Snapshot {
         Ok(file.snapshot)
     }
 
-    /// What a writer serializes: the snapshot with its [`FORMAT`]
-    pub fn as_file(&self) -> impl Serialize + '_ {
-        File {
-            format: FORMAT,
-            snapshot: self,
+    /// The snapshot's file: one edge, pad or region per line, keys in the order of the layout above, defaults left
+    /// out. [`Snapshot::parse`] reads it back the same.
+    pub fn to_toml(&self) -> String {
+        self.to_string()
+    }
+
+    /// Writes the snapshot's file into `w`
+    fn write(&self, w: &mut impl fmt::Write) -> fmt::Result {
+        writeln!(
+            w,
+            "format = {FORMAT}\nboard = {}\nsha256 = {}",
+            Str(&self.board),
+            Str(&self.sha256)
+        )?;
+        if !self.origin.is_zero() {
+            writeln!(w, "origin = {}", Pt(self.origin))?;
         }
+        w.write_str("\n[outline]\n")?;
+        write_loop(w, &self.outline)?;
+        for cutout in &self.cutouts {
+            w.write_str("\n[[cutout]]\n")?;
+            write_loop(w, cutout)?;
+        }
+        for hole in &self.holes {
+            writeln!(
+                w,
+                "\n[[hole]]\nat = {}\ndiameter = {}",
+                Pt(hole.at),
+                Num(hole.diameter)
+            )?;
+        }
+        for footprint in &self.footprints {
+            write_footprint(w, footprint)?;
+        }
+        for region in &self.regions {
+            write_region(w, region)?;
+        }
+        Ok(())
     }
 
     /// The footprint of a reference
@@ -429,6 +480,9 @@ impl Snapshot {
 
     fn check(&self) -> Result<(), SnapshotError> {
         self.check_header()?;
+        if !self.origin.is_sane() {
+            return Err(number("origin".to_owned()));
+        }
         check_loop(&self.outline, "outline")?;
         for (i, cutout) in self.cutouts.iter().enumerate() {
             check_loop(cutout, &format!("cutout {}", i + 1))?;
@@ -481,6 +535,135 @@ impl Snapshot {
         }
         Ok(())
     }
+}
+
+/// The snapshot's file, as [`Snapshot::to_toml`] gives it
+impl fmt::Display for Snapshot {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.write(f)
+    }
+}
+
+/// A TOML basic string
+struct Str<'a>(&'a str);
+
+impl fmt::Display for Str<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_char('"')?;
+        for c in self.0.chars() {
+            match c {
+                '"' => f.write_str("\\\"")?,
+                '\\' => f.write_str("\\\\")?,
+                '\n' => f.write_str("\\n")?,
+                '\t' => f.write_str("\\t")?,
+                c if c.is_control() => write!(f, "\\u{:04X}", u32::from(c))?,
+                c => f.write_char(c)?,
+            }
+        }
+        f.write_char('"')
+    }
+}
+
+/// A number as TOML writes a float: `0.0`, `2.54`, `1e-6`
+struct Num(Mm);
+
+impl fmt::Display for Num {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?}", self.0.0)
+    }
+}
+
+/// A point as `[x, y]`
+struct Pt(Point);
+
+impl fmt::Display for Pt {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "[{}, {}]", Num(self.0.x), Num(self.0.y))
+    }
+}
+
+fn write_loop(w: &mut impl fmt::Write, l: &Loop) -> fmt::Result {
+    writeln!(w, "start = {}\nedges = [", Pt(l.start))?;
+    for e in &l.edges {
+        match e.mid {
+            Some(mid) => writeln!(w, "  {{ to = {}, mid = {} }},", Pt(e.to), Pt(mid))?,
+            None => writeln!(w, "  {{ to = {} }},", Pt(e.to))?,
+        }
+    }
+    w.write_str("]\n")?;
+    Ok(())
+}
+
+fn write_footprint(w: &mut impl fmt::Write, f: &Footprint) -> fmt::Result {
+    writeln!(w, "\n[[footprint]]\nref = {}", Str(&f.reference))?;
+    if !f.value.is_empty() {
+        writeln!(w, "value = {}", Str(&f.value))?;
+    }
+    if !f.library.is_empty() {
+        writeln!(w, "library = {}", Str(&f.library))?;
+    }
+    if f.side != Side::Front {
+        writeln!(w, "side = \"{}\"", f.side)?;
+    }
+    writeln!(w, "at = {}", Pt(f.at))?;
+    if f.rotation.0 != 0.0 {
+        writeln!(w, "rotation = {:?}", f.rotation.0)?;
+    }
+    if let Some(b) = f.body {
+        writeln!(w, "body = [{}, {}]", Pt(b.min), Pt(b.max))?;
+    }
+    if f.connector {
+        w.write_str("connector = true\n")?;
+    }
+    write_pads(w, &f.pads)
+}
+
+/// A footprint's `pads`, one pad per line; nothing when it has none
+fn write_pads(w: &mut impl fmt::Write, pads: &[Pad]) -> fmt::Result {
+    if pads.is_empty() {
+        return Ok(());
+    }
+    w.write_str("pads = [\n")?;
+    for pad in pads {
+        write_pad(w, pad)?;
+    }
+    w.write_str("]\n")
+}
+
+/// A pad as one line of its footprint's `pads`
+fn write_pad(w: &mut impl fmt::Write, p: &Pad) -> fmt::Result {
+    w.write_str("  { ")?;
+    if !p.number.is_empty() {
+        write!(w, "number = {}, ", Str(&p.number))?;
+    }
+    write!(
+        w,
+        "at = {}, size = [{}, {}], shape = \"{}\"",
+        Pt(p.at),
+        Num(p.size.width),
+        Num(p.size.height),
+        p.shape
+    )?;
+    if p.rotation.0 != 0.0 {
+        write!(w, ", rotation = {:?}", p.rotation.0)?;
+    }
+    if let Some(d) = p.drill {
+        write!(w, ", drill = {}", Num(d))?;
+    }
+    w.write_str(" },\n")
+}
+
+fn write_region(w: &mut impl fmt::Write, r: &Region) -> fmt::Result {
+    writeln!(w, "\n[[region]]\nlayer = \"{}\"", r.layer)?;
+    if r.side != Side::Front {
+        writeln!(w, "side = \"{}\"", r.side)?;
+    }
+    write!(w, "label = {}\npoints = [", Str(&r.label))?;
+    for (i, &p) in r.points.iter().enumerate() {
+        let comma = if i == 0 { "" } else { ", " };
+        write!(w, "{comma}{}", Pt(p))?;
+    }
+    w.write_str("]\n")
 }
 
 /// Checks region `index`, counted from 1
@@ -594,9 +777,21 @@ mod tests {
     }
 
     #[test]
+    fn a_string_is_escaped_as_toml_takes_it() {
+        assert_eq!(
+            Str("a \"b\" \\ c\u{7f}").to_string(),
+            "\"a \\\"b\\\" \\\\ c\\u007F\""
+        );
+        let mut s = parse("").unwrap();
+        s.board = "tab\there \"quoted\" \u{1}".to_owned();
+        assert_eq!(Snapshot::parse(&s.to_toml()).unwrap(), s);
+    }
+
+    #[test]
     fn a_bare_outline_reads() {
         let s = parse("later = 1\n").unwrap();
         assert_eq!(s.outline.edges.len(), 3);
+        assert!(s.origin.is_zero());
         assert_eq!(s.footprints, []);
     }
 
@@ -620,6 +815,10 @@ mod tests {
             (HEAD.replace("b.kicad_pcb", " "), "`board` is blank"),
             (HEAD.replace("0000\"", "000G\""), "no 64 lowercase hex"),
             (HEAD.replace("{ to = [4.0, 2.0] }, ", ""), "outline: a loop"),
+            (
+                HEAD.replace("[outline]", "origin = [nan, 0.0]\n[outline]"),
+                "origin: a coordinate",
+            ),
             (
                 HEAD.replace("[0.0, 0.0] }]", "[0.0, 0.1] }]"),
                 "outline: a loop",

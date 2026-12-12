@@ -7,7 +7,7 @@
 //! | a `/// board \| NAME` [`block`] in a page | the author | the diagram and view a figure shows, what it shows, hides, dims and highlights, its caption and label |
 //!
 //! A book build never reads the board file: the snapshot is the board as far as the book knows. Lengths are
-//! millimetres in the board file's coordinates: x to the right, y down, as `KiCad` shows the board from its top.
+//! millimetres from the board's place origin: x to the right, y down, as `KiCad` shows the board from its top.
 //! Types and parsers only; the caller reads the files, bounded by [`crate::FILE_BYTES_MAX`].
 
 pub mod block;
@@ -82,6 +82,19 @@ impl Point {
     pub fn is_sane(self) -> bool {
         self.x.is_sane() && self.y.is_sane()
     }
+
+    /// `[0, 0]`
+    pub const fn zero() -> Self {
+        Self {
+            x: Mm(0.0),
+            y: Mm(0.0),
+        }
+    }
+
+    /// Whether it is `[0, 0]`; by reference, as serde's `skip_serializing_if` passes it
+    pub fn is_zero(&self) -> bool {
+        self.x.0 == 0.0 && self.y.0 == 0.0
+    }
 }
 
 impl fmt::Display for Point {
@@ -90,11 +103,14 @@ impl fmt::Display for Point {
     }
 }
 
-/// A side of the board
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+/// A side of the board; the front unless written
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum Side {
     /// The top, the `F.` layers
+    #[default]
     Front,
     /// The bottom, the `B.` layers
     Back,
