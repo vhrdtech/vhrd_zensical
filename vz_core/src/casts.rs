@@ -19,6 +19,7 @@
 //! serves a recording at, and [`check_page`] what `vz check` fails on a page. Blocks inside a fence are the
 //! fence's text. Types and parsers only; the caller reads the files.
 
+use crate::blocks::{self, Lines};
 use crate::frame::Files;
 use crate::numbers::{self, Kind, Label};
 use std::collections::BTreeSet;
@@ -31,7 +32,7 @@ pub const EXTENSION: &str = "vhrd_zensical.casts";
 pub const OPENER: &str = "/// cast";
 
 /// The line that closes a block
-pub const CLOSER: &str = "///";
+pub const CLOSER: &str = blocks::CLOSER;
 
 /// Bytes of a recording's first line at most: its header
 // spirit-level: allow(exact-units-quantity) vz_core depends on serde and toml only; a caller passes it to take()
@@ -163,41 +164,17 @@ impl std::error::Error for CastError {}
 ///
 /// The first block that does not read.
 pub fn find(text: &str) -> Result<Vec<Cast>, CastError> {
-    let mut out = Vec::new();
-    let mut fence: Option<(char, usize)> = None;
-    let mut lines = text.lines().enumerate();
-    while let Some((index, line)) = lines.next() {
-        let trimmed = line.trim();
-        if let Some((ch, len)) = fence {
-            if trimmed.len() >= len && trimmed.chars().all(|c| c == ch) {
-                fence = None;
-            }
-            continue;
-        }
-        if let Some(open) = crate::figures::fence_opening(trimmed) {
-            fence = Some(open);
-            continue;
-        }
-        let Some(caption) = opening(line) else {
-            continue;
-        };
-        out.push(block(index + 1, caption, &mut lines)?);
-    }
-    Ok(out)
+    blocks::find(text, OPENER, block)
 }
 
 /// The block whose opening line is `start`, its options and closer taken from `lines`
-fn block<'a>(
-    start: usize,
-    caption: &str,
-    lines: &mut impl Iterator<Item = (usize, &'a str)>,
-) -> Result<Cast, CastError> {
+fn block(start: usize, caption: &str, lines: &mut Lines<'_>) -> Result<Cast, CastError> {
     let mut recording = None;
     let mut transcript = None;
     let mut label = None;
     for (index, line) in lines {
         let number = index + 1;
-        if line.trim_end() == CLOSER {
+        if blocks::is_closer(line) {
             let missing = |key| CastError::Missing { line: start, key };
             return Ok(Cast {
                 line: start,
@@ -211,7 +188,7 @@ fn block<'a>(
         if line.trim().is_empty() {
             continue;
         }
-        let (key, value) = option(line).ok_or(CastError::NotAnOption { line: number })?;
+        let (key, value) = blocks::option(line).ok_or(CastError::NotAnOption { line: number })?;
         if key == "label" {
             if label.is_some() {
                 return Err(CastError::Twice {
@@ -252,25 +229,6 @@ fn block<'a>(
         *slot = Some(value.to_owned());
     }
     Err(CastError::Unclosed { line: start })
-}
-
-/// The caption of an opening line, empty when it has none
-fn opening(line: &str) -> Option<&str> {
-    let rest = line.trim_end().strip_prefix(OPENER)?;
-    if rest.is_empty() {
-        return Some("");
-    }
-    rest.trim_start().strip_prefix('|').map(str::trim)
-}
-
-/// An indented `key: value` line
-fn option(line: &str) -> Option<(&str, &str)> {
-    if !line.starts_with([' ', '\t']) {
-        return None;
-    }
-    let (key, value) = line.trim().split_once(':')?;
-    let key = key.trim_end();
-    (!key.is_empty() && !key.contains(char::is_whitespace)).then_some((key, value.trim()))
 }
 
 /// Whether `path` names a file from the project root: relative, without `..`, `/` separators

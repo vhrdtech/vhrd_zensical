@@ -20,6 +20,7 @@
 
 pub mod abbreviations;
 pub mod ansi;
+mod blocks;
 pub mod casts;
 pub mod code_index;
 pub mod comments;
