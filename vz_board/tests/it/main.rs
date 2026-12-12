@@ -24,7 +24,7 @@ impl Kicad {
                 "(0 \"F.Cu\" signal) (31 \"B.Cu\" signal) (44 \"Edge.Cuts\" user) (46 \"B.CrtYd\" user \"B.Courtyard\")
                  (47 \"F.CrtYd\" user \"F.Courtyard\") (48 \"B.Fab\" user) (49 \"F.Fab\" user)
                  (50 \"User.1\" user \"Rooms.F\") (51 \"User.2\" user \"Rooms.B\") (52 \"User.3\" user \"Blocks.F\")
-                 (53 \"User.4\" user \"Blocks.B\")",
+                 (53 \"User.4\" user \"Blocks.B\") (54 \"User.5\" user \"Body.F\")",
             ),
             Self::V9 => (
                 20_241_229,
@@ -32,7 +32,7 @@ impl Kicad {
                 "(0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (25 \"Edge.Cuts\" user) (29 \"B.CrtYd\" user \"B.Courtyard\")
                  (31 \"F.CrtYd\" user \"F.Courtyard\") (33 \"B.Fab\" user) (35 \"F.Fab\" user)
                  (39 \"User.1\" user \"Rooms.F\") (41 \"User.2\" user \"Rooms.B\") (43 \"User.3\" user \"Blocks.F\")
-                 (45 \"User.4\" user \"Blocks.B\")",
+                 (45 \"User.4\" user \"Blocks.B\") (47 \"User.5\" user \"Body.F\")",
             ),
             Self::V10 => (
                 20_260_206,
@@ -40,7 +40,7 @@ impl Kicad {
                 "(0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (25 \"Edge.Cuts\" user) (29 \"B.CrtYd\" user \"B.Courtyard\")
                  (31 \"F.CrtYd\" user \"F.Courtyard\") (33 \"B.Fab\" user) (35 \"F.Fab\" user)
                  (39 \"User.1\" front \"Rooms.F\") (41 \"User.2\" back \"Rooms.B\") (43 \"User.3\" front \"Blocks.F\")
-                 (45 \"User.4\" back \"Blocks.B\")",
+                 (45 \"User.4\" back \"Blocks.B\") (47 \"User.5\" front \"Body.F\")",
             ),
         };
         format!(
@@ -58,7 +58,8 @@ impl Kicad {
 ///
 /// - an outline of four lines and four corner arcs, in no order and some drawn backwards, and a round cutout;
 /// - a mounting hole H1, a switch SW1 with an unplated peg, a connector J1 on the back turned half round, a
-///   resistor R1 with a fab drawing, a capacitor C1 with only a courtyard, a logo without a reference, a second R1;
+///   resistor R1 with a fab drawing, a capacitor C1 with only a courtyard, an LED D1 whose fab lines draw its box
+///   with a corner cut, a USB-C plug P1 drawn on the Body.F layer, a logo without a reference, a second R1;
 /// - Rooms: Power (around a smaller Core), one polygon with two labels, a stray label; Blocks: USB Hub on the
 ///   back, a polygon without a label, a line.
 fn board(kicad: Kicad) -> String {
@@ -100,6 +101,18 @@ fn board(kicad: Kicad) -> String {
     (property "Reference" "C1" (at 0 -1.2 0) (layer "F.SilkS"))
     (property "Value" "100n" (at 0 1.2 0) (layer "F.Fab"))
     (fp_rect (start -0.9 -0.5) (end 0.9 0.5) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd")))
+  (footprint "LED_SMD:LED_0603_1608Metric" (layer "F.Cu") (at 116 62)
+    (property "Reference" "D1" (at 0 -1.4 0) (layer "F.SilkS"))
+    (fp_line (start 0.8 -0.4) (end -0.5 -0.4) (stroke (width 0.1) (type solid)) (layer "F.Fab"))
+    (fp_line (start -0.8 -0.1) (end -0.5 -0.4) (stroke (width 0.1) (type solid)) (layer "F.Fab"))
+    (fp_line (start -0.8 0.4) (end -0.8 -0.1) (stroke (width 0.1) (type solid)) (layer "F.Fab"))
+    (fp_line (start 0.8 0.4) (end -0.8 0.4) (stroke (width 0.1) (type solid)) (layer "F.Fab"))
+    (fp_line (start 0.8 -0.4) (end 0.8 0.4) (stroke (width 0.1) (type solid)) (layer "F.Fab")))
+  (footprint "Connector_USB:USB_C_Plug" (layer "F.Cu") (at 130 50)
+    (property "Reference" "P1" (at 0 -4 0) (layer "F.SilkS"))
+    (fp_rect (start -5 -4) (end 5 11) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+    (fp_poly (pts (xy -4.35 -3) (xy 4.35 -3) (xy 4.35 0) (xy 4.1 0) (xy 4.1 10.5) (xy -4.1 10.5) (xy -4.1 0) (xy -4.35 0))
+      (stroke (width 0.05) (type solid)) (fill none) (layer "User.5")))
   (footprint "Symbol:Logo" (layer "F.Cu") (at 135 78)
     (property "Reference" "REF**" (at 0 0 0) (layer "F.SilkS") (hide yes)))
   (footprint "Resistor_SMD:R_0603_1608Metric" (layer "F.Cu") (at 114 60)
@@ -194,7 +207,7 @@ fn footprints_holes_and_connector_pads_are_taken() {
     let pulled = pull(&write_board(&dir, Kicad::V9), &dir.join("demo.board.toml")).unwrap();
     let s = &pulled.snapshot;
     let refs: Vec<&str> = s.footprints.iter().map(|f| f.reference.as_str()).collect();
-    assert_eq!(refs, ["H1", "SW1", "J1", "R1", "C1"]);
+    assert_eq!(refs, ["H1", "SW1", "J1", "R1", "C1", "D1", "P1"]);
 
     let holes: Vec<(Point, f64)> = s.holes.iter().map(|h| (h.at, h.diameter.0)).collect();
     assert_eq!(holes, [(mm(4.0, 4.0), 3.2), (mm(26.0, 20.0), 1.0)]);
@@ -256,6 +269,33 @@ fn footprints_holes_and_connector_pads_are_taken() {
             }
         ]
     );
+}
+
+#[test]
+fn a_body_drawing_gives_its_box_and_an_outline_unless_it_is_a_box() {
+    let dir = scratch("outlines");
+    let pulled = pull(&write_board(&dir, Kicad::V9), &dir.join("demo.board.toml")).unwrap();
+    let s = &pulled.snapshot;
+    let by = |r: &str| {
+        s.footprint(r)
+            .unwrap_or_else(|| panic!("{r} is in the snapshot"))
+    };
+    for r in ["R1", "C1", "D1"] {
+        assert_eq!(by(r).outline, [], "{r} is its box, a corner cut or not");
+    }
+    let d1 = by("D1").body.expect("D1's fab lines draw its body");
+    assert!(
+        close(d1.min, mm(-0.8, -0.4)) && close(d1.max, mm(0.8, 0.4)),
+        "{d1:?}"
+    );
+    let p1 = by("P1");
+    let body = p1.body.expect("P1 is drawn on Body.F");
+    assert!(
+        close(body.min, mm(-4.35, -3.0)) && close(body.max, mm(4.35, 10.5)),
+        "the body layer wins over the courtyard: {body:?}"
+    );
+    assert_eq!(p1.outline.len(), 8, "{:?}", p1.outline);
+    assert!(close(p1.outline[5], mm(-4.1, 10.5)), "{:?}", p1.outline);
 }
 
 #[test]

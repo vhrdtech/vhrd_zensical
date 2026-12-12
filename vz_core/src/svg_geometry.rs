@@ -325,7 +325,9 @@ struct TextState {
 /// The kit's classes that stroke an element's outline
 const STROKE_CLASSES: [&str; 5] = ["line", "thin", "accent-line", "hatch", "hollow"];
 /// The kit's colour classes: they fill a shape, and stroke a `path`
-const COLOUR_CLASSES: [&str; 7] = ["blue", "green", "purple", "amber", "teal", "accent", "ink"];
+const COLOUR_CLASSES: [&str; 8] = [
+    "blue", "green", "purple", "amber", "teal", "red", "accent", "ink",
+];
 
 /// Whether the kit's classes stroke an element, if they decide it
 fn class_stroke(local: &str, classes: &[&str]) -> Option<bool> {

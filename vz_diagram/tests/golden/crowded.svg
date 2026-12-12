@@ -5,34 +5,42 @@
   <g>
     <path d="M14.5 52.5 L665.5 52.5 C667.22 51.79 669.19 52.19 670.5 53.5 C671.81 54.81 672.21 56.78 671.5 58.5 L671.5 178.5 C671.77 180.16 671.22 181.85 670.03 183.03 C668.85 184.22 667.16 184.77 665.5 184.5 L14.5 184.5 C12.84 184.77 11.15 184.22 9.97 183.03 C8.78 181.85 8.23 180.16 8.5 178.5 L8.5 58.5 C7.79 56.78 8.19 54.81 9.5 53.5 C10.81 52.19 12.78 51.79 14.5 52.5Z" fill-rule="evenodd" class="faint"/>
     <path d="M14.5 52.5 L665.5 52.5 C667.22 51.79 669.19 52.19 670.5 53.5 C671.81 54.81 672.21 56.78 671.5 58.5 L671.5 178.5 C671.77 180.16 671.22 181.85 670.03 183.03 C668.85 184.22 667.16 184.77 665.5 184.5 L14.5 184.5 C12.84 184.77 11.15 184.22 9.97 183.03 C8.78 181.85 8.23 180.16 8.5 178.5 L8.5 58.5 C7.79 56.78 8.19 54.81 9.5 53.5 C10.81 52.19 12.78 51.79 14.5 52.5Z" fill-rule="evenodd" class="thin"/>
+    <rect x="27.5" y="63.5" width="67" height="17" rx="2" class="hollow"/>
     <circle cx="35" cy="71" r="3.5" class="ink"/>
     <circle cx="52" cy="71" r="3.5" class="ink"/>
     <circle cx="69" cy="71" r="3.5" class="ink"/>
     <circle cx="86" cy="71" r="3.5" class="ink"/>
+    <rect x="107.5" y="156.5" width="67" height="17" rx="2" class="hollow"/>
     <circle cx="115" cy="164" r="3.5" class="ink"/>
     <circle cx="132" cy="164" r="3.5" class="ink"/>
     <circle cx="149" cy="164" r="3.5" class="ink"/>
     <circle cx="166" cy="164" r="3.5" class="ink"/>
+    <rect x="186.5" y="63.5" width="68" height="17" rx="2" class="hollow"/>
     <circle cx="195" cy="71" r="3.5" class="ink"/>
     <circle cx="212" cy="71" r="3.5" class="ink"/>
     <circle cx="228" cy="71" r="3.5" class="ink"/>
     <circle cx="245" cy="71" r="3.5" class="ink"/>
+    <rect x="266.5" y="156.5" width="67" height="17" rx="2" class="hollow"/>
     <circle cx="274" cy="164" r="3.5" class="ink"/>
     <circle cx="291" cy="164" r="3.5" class="ink"/>
     <circle cx="308" cy="164" r="3.5" class="ink"/>
     <circle cx="325" cy="164" r="3.5" class="ink"/>
+    <rect x="346.5" y="63.5" width="67" height="17" rx="2" class="hollow"/>
     <circle cx="354" cy="71" r="3.5" class="ink"/>
     <circle cx="371" cy="71" r="3.5" class="ink"/>
     <circle cx="388" cy="71" r="3.5" class="ink"/>
     <circle cx="405" cy="71" r="3.5" class="ink"/>
+    <rect x="425.5" y="156.5" width="68" height="17" rx="2" class="hollow"/>
     <circle cx="434" cy="164" r="3.5" class="ink"/>
     <circle cx="451" cy="164" r="3.5" class="ink"/>
     <circle cx="467" cy="164" r="3.5" class="ink"/>
     <circle cx="484" cy="164" r="3.5" class="ink"/>
+    <rect x="505.5" y="63.5" width="67" height="17" rx="2" class="hollow"/>
     <circle cx="513" cy="71" r="3.5" class="ink"/>
     <circle cx="530" cy="71" r="3.5" class="ink"/>
     <circle cx="547" cy="71" r="3.5" class="ink"/>
     <circle cx="564" cy="71" r="3.5" class="ink"/>
+    <rect x="585.5" y="156.5" width="67" height="17" rx="2" class="hollow"/>
     <circle cx="593" cy="164" r="3.5" class="ink"/>
     <circle cx="610" cy="164" r="3.5" class="ink"/>
     <circle cx="627" cy="164" r="3.5" class="ink"/>

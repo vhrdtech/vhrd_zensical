@@ -14,6 +14,8 @@ pub struct Part<'a> {
     pub at: (f64, f64),
     pub rotation: f64,
     pub body: Option<((f64, f64), (f64, f64))>,
+    /// Its body's outline, local; empty when it is its box
+    pub outline: Vec<(f64, f64)>,
     pub connector: bool,
     /// Pads: local centre and size
     pub pads: Vec<((f64, f64), (f64, f64))>,
@@ -29,6 +31,7 @@ impl<'a> Part<'a> {
             at,
             rotation: 0.0,
             body: None,
+            outline: Vec::new(),
             connector: false,
             pads: Vec::new(),
         }
@@ -61,6 +64,15 @@ impl<'a> Part<'a> {
         self.connector = true;
         self.library = "Demo:USB_C_Receptacle";
         self.pads = vec![((-3.2, -2.7), (0.6, 1.15)), ((3.2, -2.7), (0.6, 1.15))];
+        // a shell whose far corners are rounded off
+        self.outline = vec![
+            (-4.5, -3.6),
+            (4.5, -3.6),
+            (4.5, 2.6),
+            (3.5, 3.6),
+            (-3.5, 3.6),
+            (-4.5, 2.6),
+        ];
         self.body(9.0, 7.2)
     }
 }
@@ -119,6 +131,14 @@ pub fn snapshot(
         if let Some((a, b)) = p.body {
             writeln!(s, "body = [[{:?}, {:?}], [{:?}, {:?}]]", a.0, a.1, b.0, b.1)
                 .expect(TO_STRING);
+        }
+        if !p.outline.is_empty() {
+            let points: Vec<String> = p
+                .outline
+                .iter()
+                .map(|(x, y)| format!("[{x:?}, {y:?}]"))
+                .collect();
+            writeln!(s, "outline = [{}]", points.join(", ")).expect(TO_STRING);
         }
         if p.connector {
             s += "connector = true\n";

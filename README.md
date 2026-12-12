@@ -126,7 +126,7 @@ A figure is an SVG a page shows. It follows the page's light or dark scheme and 
 </svg>
 ```
 
-- `vz-figures.css` (`vz prep` and `vz assets` write it; the book lists it in `extra_css`) gives the classes their colours, one set for light and one for dark, and the page's fonts: text `small`, `strong`, `mono`, `soft`; lines `line`, `thin`, `dash`, `accent-line`, with `head` for arrowheads; fills `faint`, `hatch`, `hollow`, `ink`; the colours `blue`, `green`, `purple`, `amber`, `teal`, `accent` as fills, strokes (`path.blue`) and text, and `tint-<colour>` behind text.
+- `vz-figures.css` (`vz prep` and `vz assets` write it; the book lists it in `extra_css`) gives the classes their colours, one set for light and one for dark, and the page's fonts: text `small`, `strong`, `mono`, `soft`; lines `line`, `thin`, `dash`, `accent-line`, with `head` for arrowheads; fills `faint`, `hatch`, `hollow`, `ink`; the colours `blue`, `green`, `purple`, `amber`, `teal`, `red`, `accent` as fills, strokes (`path.blue`) and text, and `tint-<colour>` behind text.
 - The accent follows the theme's accent colour. A book sets its own in its stylesheet: `:root { --vz-fig-accent-light: #c8141c; --vz-fig-accent-dark: #f24c44; }`.
 - `vz check` fails, for every SVG a page shows by an include (`--8<--`), a Markdown image or an `<img>`, other than the `logos`:
   - an SVG shown as an image instead of inlined;
@@ -424,7 +424,8 @@ library = "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal
 side = "back"                                # front if absent
 at = [20.0, 18.5]
 rotation = 180.0
-body = [[-4.47, -3.6], [4.47, 3.6]]          # the body's box, from the fab drawing, else the courtyard
+body = [[-4.47, -3.6], [4.47, 3.6]]          # the body's box
+outline = [[-4.47, -3.6], [4.47, -3.6], [4.2, 3.6], [-4.2, 3.6]]  # the body's outline, when it is not the box
 connector = true                             # only a connector has pads
 pads = [{ number = "A1", at = [-3.2, -2.7], size = [0.6, 1.15], shape = "roundrect" }]
 
@@ -451,6 +452,7 @@ $ vz board pull --check --to docs/figures/b153.board.toml
 `vz board pull` reads a KiCad 8, 9, or 10 board and writes its snapshot. The snapshot names the board by its path from the snapshot's folder.
 
 - The outline and cutouts are the shapes of `Edge.Cuts`, including those of footprints, joined end to end into closed loops. The loop with the largest box is the outline. An edge whose end meets no other fails the pull, and the message names the point.
+- A footprint's body is its fab drawing, else its drawing on a layer named `Body.F` or `Body.B`, else its courtyard. The snapshot keeps the drawing's box, and its largest closed loop as the `outline` unless that loop is the box itself, with or without one corner cut.
 - A connector is a footprint from a library whose nickname contains `Connector`, or whose reference letters are `J` or `P`. Only connectors keep their pads.
 - A hole is a drilled pad of a footprint whose name contains `MountingHole`, or an unplated pad of a footprint that is not a connector.
 - A region is a polygon or rectangle on a layer named `Rooms.F`, `Rooms.B`, `Blocks.F`, or `Blocks.B`. Its label is the one text on the same layer inside it; a text inside nested polygons labels the smallest. A label on several lines becomes one line.
@@ -469,6 +471,8 @@ sides = ["front", "back"]           # the sides drawn; both by default
 
 [elements]                          # a footprint by its reference, or a region by its label
 J401 = { label = "USB-C receptacle", note = "to your computer" }
+SW1 = { label = "Reset", shape = "button" }
+D1 = { label = "Power", colour = "green" }
 hub = { block = "USB Hub", label = "USB hub" }
 power = { room = "Power" }
 
@@ -483,7 +487,9 @@ dim = ["usb"]
 highlight = ["Q201"]
 ```
 
-An element without `room` or `block` is the footprint that its key names. A region element names every polygon with that label on its layer, on both sides. A name in a group, a view, or a page block is one of these:
+An element without `room` or `block` is the footprint that its key names. A region element names every polygon with that label on its layer, on both sides.
+
+A footprint element's `shape` says how the figure draws its part: `box`, `shell` (its outline), `pads` (a dot per pad inside its body), `led` (its body filled), or `button` (a circle). Without it, the figure tells the shape from the footprint. Its `colour` fills the part, as an LED's light: `red`, `green`, `blue`, `amber`, `purple`, or `teal`. A name in a group, a view, or a page block is one of these:
 
 - An element.
 - A group. A group holds elements and footprint references, not other groups.
@@ -510,7 +516,7 @@ A page shows a diagram with a `/// board` block. The text after `|` is the diagr
 
 The figure draws the board's outline on each side, then the items that the view and the block select:
 
-1. Without a `view`, the figure starts from the diagram's default: every block region, every connector, and every element.
+1. Without a `view`, the figure starts from the diagram's default: every element, or every connector when the diagram has no elements.
 2. A `show` list replaces that start with only the items it names. The block's `show` wins over the view's.
 3. The `dim` and `highlight` lists of the view and the block add their items. A dimmed item is drawn faint and without its label, and a highlighted item is drawn in the accent colour. An item in both lists is highlighted.
 4. The `hide` lists of the view and the block remove their items, whatever the other lists say.

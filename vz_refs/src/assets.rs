@@ -294,7 +294,9 @@ mod tests {
                 "the stylesheet lacks .{class}"
             );
         }
-        for colour in ["ink", "blue", "green", "purple", "amber", "teal", "accent"] {
+        for colour in [
+            "ink", "blue", "green", "purple", "amber", "teal", "red", "accent",
+        ] {
             assert!(
                 css.contains(&format!(".tint-{colour} ")),
                 "the stylesheet lacks .tint-{colour}"

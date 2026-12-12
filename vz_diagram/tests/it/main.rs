@@ -322,8 +322,8 @@ const STACKED_DIAGRAM: &str = r#"format = 1
 board = "stacked.board.toml"
 
 [elements]
-LD1 = { label = "Green LED" }
-LD2 = { label = "Red LED", note = "plug VBUS on" }
+LD1 = { label = "Green LED", colour = "green" }
+LD2 = { label = "Red LED", note = "plug VBUS on", colour = "red" }
 SW1 = { label = "Button" }
 "#;
 
@@ -345,6 +345,38 @@ fn circles(svg: &str) -> Vec<(f64, f64, f64)> {
         .filter(|l| l.trim_start().starts_with("<circle"))
         .map(|e| (number(e, "cx"), number(e, "cy"), number(e, "r")))
         .collect()
+}
+
+/// The rects of an SVG with class `class`, as their corners
+fn rects(svg: &str, class: &str) -> Vec<((f64, f64), (f64, f64))> {
+    let number = |e: &str, n: &str| -> f64 {
+        attribute(e, n)
+            .and_then(|v| v.parse().ok())
+            .expect("a rect has its place and size")
+    };
+    svg.lines()
+        .filter(|l| {
+            l.trim_start().starts_with("<rect") && l.contains(&format!("class=\"{class}\""))
+        })
+        .map(|e| {
+            let (x, y) = (number(e, "x"), number(e, "y"));
+            ((x, y), (x + number(e, "width"), y + number(e, "height")))
+        })
+        .collect()
+}
+
+/// How far segment `a`-`b` comes to the box from `min` to `max`, measured at quarter pixels along it
+fn box_distance(a: (f64, f64), b: (f64, f64), (min, max): ((f64, f64), (f64, f64))) -> f64 {
+    let steps = ((b.0 - a.0).hypot(b.1 - a.1) * 4.0).ceil().max(1.0);
+    (0..=steps as usize)
+        .map(|i| {
+            let t = i as f64 / steps;
+            let p = (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1));
+            let dx = (min.0 - p.0).max(p.0 - max.0).max(0.0);
+            let dy = (min.1 - p.1).max(p.1 - max.1).max(0.0);
+            dx.hypot(dy)
+        })
+        .fold(f64::MAX, f64::min)
 }
 
 /// The leaders of an SVG: its paths of straight runs only, as points
@@ -381,7 +413,9 @@ fn a_leader_keeps_off_the_parts_it_passes() {
     let figure = draw(&stacked_leds(), STACKED_DIAGRAM, None).unwrap();
     assert!(figure.faults.is_empty(), "{:?}", figure.faults);
     let circles = circles(&figure.svg);
-    assert_eq!(circles.len(), 3, "two LED dots and a button");
+    assert_eq!(circles.len(), 1, "the button");
+    let leds = [rects(&figure.svg, "green"), rects(&figure.svg, "red")].concat();
+    assert_eq!(leds.len(), 2, "a green and a red LED, each in its colour");
     let leaders = leaders(&figure.svg);
     assert_eq!(leaders.len(), 3, "a leader to each part");
     for leader in &leaders {
@@ -391,6 +425,12 @@ fn a_leader_keeps_off_the_parts_it_passes() {
             for s in leader.windows(2) {
                 let d = segment_distance(s[0], s[1], (c.0, c.1));
                 assert!(d >= c.2 + 1.0, "{leader:?} runs {d} px from {c:?}");
+            }
+        }
+        for led in leds.iter().filter(|&&r| box_distance(end, end, r) > 0.75) {
+            for s in leader.windows(2) {
+                let d = box_distance(s[0], s[1], *led);
+                assert!(d >= 1.0, "{leader:?} runs {d} px from {led:?}");
             }
         }
     }

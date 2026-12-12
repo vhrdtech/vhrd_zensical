@@ -13,6 +13,7 @@
   --vz-fig-purple: #7a3fa0;
   --vz-fig-amber: #96570a;
   --vz-fig-teal: #1f7070;
+  --vz-fig-red: #b3261e;
   --vz-fig-tint: 0.22;
   --vz-fig-dim: 0.35;
 }
@@ -26,6 +27,7 @@
   --vz-fig-purple: #cdaeea;
   --vz-fig-amber: #ecbd6a;
   --vz-fig-teal: #86d6d6;
+  --vz-fig-red: #f28b82;
   --vz-fig-tint: 0.24;
   --vz-fig-dim: 0.4;
 }
@@ -129,8 +131,9 @@
 .vz-svg .purple:not(text) { fill: var(--vz-fig-purple); stroke: none; }
 .vz-svg .amber:not(text) { fill: var(--vz-fig-amber); stroke: none; }
 .vz-svg .teal:not(text) { fill: var(--vz-fig-teal); stroke: none; }
+.vz-svg .red:not(text) { fill: var(--vz-fig-red); stroke: none; }
 .vz-svg .accent:not(text) { fill: var(--vz-fig-accent); stroke: none; }
-.vz-svg path.blue, .vz-svg path.green, .vz-svg path.purple, .vz-svg path.amber, .vz-svg path.teal,
+.vz-svg path.blue, .vz-svg path.green, .vz-svg path.purple, .vz-svg path.amber, .vz-svg path.teal, .vz-svg path.red,
 .vz-svg path.accent, .vz-svg path.ink {
   fill: none;
   stroke-width: 1.5;
@@ -140,6 +143,7 @@
 .vz-svg path.purple { stroke: var(--vz-fig-purple); }
 .vz-svg path.amber { stroke: var(--vz-fig-amber); }
 .vz-svg path.teal { stroke: var(--vz-fig-teal); }
+.vz-svg path.red { stroke: var(--vz-fig-red); }
 .vz-svg path.accent { stroke: var(--vz-fig-accent); }
 .vz-svg path.ink { stroke: currentColor; }
 .vz-svg text.blue { fill: var(--vz-fig-blue); }
@@ -147,6 +151,7 @@
 .vz-svg text.purple { fill: var(--vz-fig-purple); }
 .vz-svg text.amber { fill: var(--vz-fig-amber); }
 .vz-svg text.teal { fill: var(--vz-fig-teal); }
+.vz-svg text.red { fill: var(--vz-fig-red); }
 .vz-svg text.accent { fill: var(--vz-fig-accent); }
 .vz-svg [class*="tint-"] {
   fill-opacity: var(--vz-fig-tint);
@@ -158,6 +163,7 @@
 .vz-svg .tint-purple { fill: var(--vz-fig-purple); }
 .vz-svg .tint-amber { fill: var(--vz-fig-amber); }
 .vz-svg .tint-teal { fill: var(--vz-fig-teal); }
+.vz-svg .tint-red { fill: var(--vz-fig-red); }
 .vz-svg .tint-accent { fill: var(--vz-fig-accent); }
 /* a group drawn faint: what a figure shows for context only */
 .vz-svg .dim {

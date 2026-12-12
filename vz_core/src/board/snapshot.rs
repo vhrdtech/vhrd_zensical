@@ -30,7 +30,9 @@
 //! side = "back"                                # front when left out
 //! at = [20.0, 18.5]                            # its origin on the board
 //! rotation = 180.0
-//! body = [[-4.47, -3.6], [4.47, 3.6]]          # its body's box, local: from its fab drawing, else its courtyard
+//! body = [[-4.47, -3.6], [4.47, 3.6]]          # its body's box, local: from its fab drawing, else its body
+//!                                              # layer (a user layer named Body.F or Body.B), else its courtyard
+//! outline = [[-4.47, -3.6], [4.47, -3.6], [4.2, 3.6], [-4.2, 3.6]]  # that drawing's outline, when not its box
 //! connector = true                             # only a connector carries pads
 //! pads = [{ number = "A1", at = [-3.2, -2.7], size = [0.6, 1.15], shape = "roundrect" }]
 //!
@@ -144,9 +146,14 @@ pub struct Footprint {
     /// Its rotation
     #[serde(default)]
     pub rotation: Deg,
-    /// Its body's box in its own coordinates: from its fab drawing, else its courtyard; none when it has neither
+    /// Its body's box in its own coordinates: from its fab drawing, else its body layer (a user layer named
+    /// `Body.F` or `Body.B`), else its courtyard; none when it has none of them
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<Rect>,
+    /// The outline of that drawing in its own coordinates, a closed polygon: its largest closed loop; empty when it
+    /// has none or it is its box, a corner cut or not
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub outline: Vec<Point>,
     /// Whether it is a connector, drawn from its pads
     #[serde(default)]
     pub connector: bool,
@@ -280,6 +287,8 @@ pub enum FootprintFault {
     Body,
     /// It holds pads but is no connector
     Pads,
+    /// Its outline has fewer than 3 points
+    Outline,
 }
 
 /// Why a region is refused
@@ -383,6 +392,7 @@ impl fmt::Display for FootprintFault {
             Self::Twice => write!(f, "two footprints have this reference"),
             Self::Body => write!(f, "its body's min is not below its max"),
             Self::Pads => write!(f, "it has pads but is no connector"),
+            Self::Outline => write!(f, "its outline has fewer than 3 points"),
         }
     }
 }
@@ -609,13 +619,23 @@ fn write_footprint(w: &mut impl fmt::Write, f: &Footprint) -> fmt::Result {
     if f.rotation.0 != 0.0 {
         writeln!(w, "rotation = {:?}", f.rotation.0)?;
     }
-    if let Some(b) = f.body {
-        writeln!(w, "body = [{}, {}]", Pt(b.min), Pt(b.max))?;
-    }
+    write_body(w, f)?;
     if f.connector {
         w.write_str("connector = true\n")?;
     }
     write_pads(w, &f.pads)
+}
+
+/// A footprint's `body` and `outline`, each when it has one
+fn write_body(w: &mut impl fmt::Write, f: &Footprint) -> fmt::Result {
+    if let Some(b) = f.body {
+        writeln!(w, "body = [{}, {}]", Pt(b.min), Pt(b.max))?;
+    }
+    if !f.outline.is_empty() {
+        let points: Vec<String> = f.outline.iter().map(|&p| Pt(p).to_string()).collect();
+        writeln!(w, "outline = [{}]", points.join(", "))?;
+    }
+    Ok(())
 }
 
 /// A footprint's `pads`, one pad per line; nothing when it has none
@@ -738,6 +758,18 @@ fn check_footprint(f: &Footprint) -> Result<(), SnapshotError> {
     }
     if !f.pads.is_empty() && !f.connector {
         return Err(fault(FootprintFault::Pads));
+    }
+    if f.outline.len() > POINTS_MAX {
+        return Err(SnapshotError::TooMany {
+            what: "points of a footprint's outline",
+            max: POINTS_MAX,
+        });
+    }
+    if !f.outline.iter().copied().all(Point::is_sane) {
+        return Err(at());
+    }
+    if (1..3).contains(&f.outline.len()) {
+        return Err(fault(FootprintFault::Outline));
     }
     check_pads(f)
 }

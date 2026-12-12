@@ -6,8 +6,7 @@ use crate::scene::{Dot, Kind, Path, Seg, Thing};
 use crate::text::Block;
 use std::fmt::Write as _;
 use vz_core::board::Mm;
-use vz_core::board::diagram::Look;
-use vz_core::board::diagram::Shape;
+use vz_core::board::diagram::{Colour, Look, Shape};
 use vz_core::svg_geometry::Anchor;
 
 /// Why writing to a `String` cannot fail
@@ -24,18 +23,18 @@ const DOT_ROOM: f64 = 1.0;
 const PART_RX: f64 = 2.0;
 /// The corner radius of a connector's shell: a metal can, nearly square
 const SHELL_RX: f64 = 1.0;
-/// The radius of an LED's dot in pixels at least
-const LED_MIN: f64 = 2.5;
-/// The radius of an LED's dot in pixels at most
-const LED_MAX: f64 = 4.0;
+/// The side of an LED's body in pixels at least
+const LED_MIN: f64 = 3.0;
+/// The corner radius of an LED's body
+const LED_RX: f64 = 0.5;
+/// Pixels between an LED's body and the ring a highlight draws around it
+const LED_RING: f64 = 1.5;
 
-/// The radius a round part is drawn at, from the radius of its body in pixels
-pub(crate) fn drawn_radius(shape: Shape, r: f64) -> f64 {
-    if shape == Shape::Led {
-        r.clamp(LED_MIN, LED_MAX)
-    } else {
-        r
-    }
+/// An LED's body as drawn from its body `b` in pixels: each side [`LED_MIN`] at least, about the same centre
+pub(crate) fn led_box(b: Bx) -> Bx {
+    let c = b.centre();
+    let (w, h) = (b.width().max(LED_MIN) / 2.0, b.height().max(LED_MIN) / 2.0);
+    Bx::new(c.x - w, c.y - h, c.x + w, c.y + h)
 }
 /// The radius of the dot a leader into a region ends on
 const LEADER_DOT: f64 = 2.0;
@@ -259,7 +258,20 @@ fn thing_svg(out: &mut String, thing: &Thing, map: &Map) {
             body: b,
             shape,
             dots,
-        } => part_svg(&mut body, map.bx(*b), *shape, dots, map, accent),
+            outline,
+            colour,
+        } => part_svg(
+            &mut body,
+            &Drawn {
+                body: map.bx(*b),
+                shape: *shape,
+                dots,
+                outline,
+                colour: *colour,
+            },
+            map,
+            accent,
+        ),
     }
     if thing.look == Look::Dim {
         out.push_str("    <g class=\"dim\">\n");
@@ -272,28 +284,62 @@ fn thing_svg(out: &mut String, thing: &Thing, map: &Map) {
     }
 }
 
-fn part(out: &mut String, b: Bx, rx: f64, accent: bool) {
-    rect(out, b, rx, "hollow");
+/// A part to draw: its body in pixels, the rest as its scene holds it
+struct Drawn<'a> {
+    body: Bx,
+    shape: Shape,
+    dots: &'a [Dot],
+    outline: &'a [P],
+    colour: Option<Colour>,
+}
+
+/// A part's body: its outline when it has one, else its box; filled in its colour, else hollow
+fn body_svg(out: &mut String, part: &Drawn<'_>, map: &Map, rx: f64, accent: bool) {
+    let fill = part.colour.map_or("hollow", Colour::class);
+    let mut classes = vec![fill];
     if accent {
-        rect(out, b, rx, "accent-line");
+        classes.push("accent-line");
+    }
+    for class in classes {
+        if part.outline.len() >= 3 {
+            let points: Vec<String> = part
+                .outline
+                .iter()
+                .map(|p| {
+                    let p = map.p(*p);
+                    format!("{},{}", num(p.x), num(p.y))
+                })
+                .collect();
+            writeln!(
+                out,
+                "    <polygon points=\"{}\" class=\"{class}\"/>",
+                points.join(" ")
+            )
+            .expect(TO_STRING);
+        } else {
+            rect(out, part.body, rx, class);
+        }
     }
 }
 
-/// A part as its shape draws it, `b` its body in pixels
-fn part_svg(out: &mut String, b: Bx, shape: Shape, dots: &[Dot], map: &Map, accent: bool) {
+/// A part as its shape draws it
+fn part_svg(out: &mut String, part: &Drawn<'_>, map: &Map, accent: bool) {
+    let b = part.body;
     let c = b.centre();
     let r = b.width().min(b.height()) / 2.0;
-    match shape {
-        Shape::Box => part(out, b, PART_RX, accent),
-        Shape::Shell => part(out, b, SHELL_RX, accent),
+    match part.shape {
+        Shape::Box => body_svg(out, part, map, PART_RX, accent),
+        Shape::Shell => body_svg(out, part, map, SHELL_RX, accent),
         Shape::Pads => {
-            if !dots_svg(out, dots, map, accent) {
-                part(out, b, PART_RX, accent);
-            }
+            body_svg(out, part, map, PART_RX, accent);
+            dots_svg(out, part.dots, map, accent);
         }
         Shape::Led => {
-            let class = if accent { "accent" } else { "ink" };
-            circle(out, c, drawn_radius(shape, r), class);
+            let led = led_box(b);
+            rect(out, led, LED_RX, part.colour.map_or("ink", Colour::class));
+            if accent {
+                rect(out, led.grown(LED_RING), LED_RX + LED_RING, "accent-line");
+            }
         }
         Shape::Button => {
             circle(out, c, r, "hollow");

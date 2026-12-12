@@ -12,6 +12,7 @@
 //! [elements]                          # a footprint by its reference, or a region by its label
 //! J401 = { label = "USB-C receptacle", note = "to your computer" }
 //! SW1 = { label = "Reset", shape = "button" }   # how a part is drawn; default: told from its footprint
+//! D1 = { label = "Power", colour = "green" }     # its body filled: red, green, blue, amber, purple or teal
 //! hub = { block = "USB Hub", label = "USB hub" }
 //! power = { room = "Power" }
 //!
@@ -105,6 +106,41 @@ pub struct Element {
     pub target: Target,
     /// How a footprint is drawn; none: the renderer tells it from the footprint
     pub shape: Option<Shape>,
+    /// The colour a footprint's body is filled with, as an LED's light; none: not filled
+    pub colour: Option<Colour>,
+}
+
+/// A colour of the figures' stylesheet a part is filled with
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Colour {
+    /// Red
+    Red,
+    /// Green
+    Green,
+    /// Blue
+    Blue,
+    /// Amber, as a yellow or orange light
+    Amber,
+    /// Purple
+    Purple,
+    /// Teal
+    Teal,
+}
+
+impl Colour {
+    /// Its class in `vz-figures.css`, which fills a shape
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::Red => "red",
+            Self::Green => "green",
+            Self::Blue => "blue",
+            Self::Amber => "amber",
+            Self::Purple => "purple",
+            Self::Teal => "teal",
+        }
+    }
 }
 
 /// How a figure draws a part
@@ -117,7 +153,7 @@ pub enum Shape {
     Shell,
     /// A connector's pads, a dot each
     Pads,
-    /// A small filled dot, as an LED
+    /// An LED: its body at its true size, filled in its colour
     Led,
     /// A circle the size of its body, as a push button
     Button,
@@ -218,6 +254,7 @@ struct RawElement {
     room: Option<String>,
     block: Option<String>,
     shape: Option<Shape>,
+    colour: Option<Colour>,
 }
 
 #[derive(Deserialize)]
@@ -291,10 +328,12 @@ pub enum DiagramError {
         /// The group
         group: String,
     },
-    /// A `shape` on a region element
-    RegionShape {
+    /// A `shape` or `colour` on a region element
+    RegionPart {
         /// The element
         element: String,
+        /// The key: `shape` or `colour`
+        key: &'static str,
     },
     /// A `turn` other than 0, 90, 180 or 270
     Turn {
@@ -341,9 +380,9 @@ impl fmt::Display for DiagramError {
                 write!(f, "{at}: a side list names front, back or both, each once")
             }
             Self::EmptyGroup { group } => write!(f, "group \"{group}\" has no members"),
-            Self::RegionShape { element } => write!(
+            Self::RegionPart { element, key } => write!(
                 f,
-                "element \"{element}\": a shape draws a footprint, not a region"
+                "element \"{element}\": a {key} draws a footprint, not a region"
             ),
             Self::Turn { found } => write!(
                 f,
@@ -819,16 +858,25 @@ fn element(name: &str, raw: RawElement) -> Result<Element, DiagramError> {
         (None, Some(block)) => Target::Region(Layer::Blocks, block),
         (None, None) => Target::Footprint,
     };
-    if raw.shape.is_some() && target != Target::Footprint {
-        return Err(DiagramError::RegionShape {
-            element: name.to_owned(),
-        });
+    if target != Target::Footprint {
+        let key = if raw.shape.is_some() {
+            Some("shape")
+        } else {
+            raw.colour.map(|_| "colour")
+        };
+        if let Some(key) = key {
+            return Err(DiagramError::RegionPart {
+                element: name.to_owned(),
+                key,
+            });
+        }
     }
     Ok(Element {
         label: raw.label,
         note: raw.note,
         target,
         shape: raw.shape,
+        colour: raw.colour,
     })
 }
 
@@ -988,6 +1036,14 @@ mod tests {
             (
                 format!("{HEAD}[elements]\nrooms = {{}}\n"),
                 "\"rooms\" is taken",
+            ),
+            (
+                format!("{HEAD}[elements]\np = {{ room = \"Power\", colour = \"red\" }}\n"),
+                "a colour draws a footprint, not a region",
+            ),
+            (
+                format!("{HEAD}[elements]\nD1 = {{ colour = \"pink\" }}\n"),
+                "unknown variant",
             ),
             (
                 format!("{HEAD}[elements]\nx = {{ room = \"A\", block = \"B\" }}\n"),

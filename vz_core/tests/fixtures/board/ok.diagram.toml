@@ -7,7 +7,7 @@ turn = 90
 [elements]
 J1 = { label = "USB-C receptacle", note = "to your computer" }
 J2 = { label = "Header", shape = "pads" }
-U1 = { label = "Microcontroller" }
+U1 = { label = "Microcontroller", shape = "box", colour = "teal" }
 hub = { block = "USB Hub", label = "USB hub" }
 power = { room = "Power" }
 

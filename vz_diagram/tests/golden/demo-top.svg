@@ -8,7 +8,8 @@
     <path d="M20.5 205.5 L176.5 205.5 L176.5 313.5 L20.5 313.5Z" class="thin dash"/>
     <path d="M164.5 61.5 L332.5 61.5 L332.5 193.5 L164.5 193.5Z" class="tint-green"/>
     <path d="M188.5 211.5 L308.5 211.5 L308.5 319.5 L188.5 319.5Z" class="tint-purple"/>
-    <rect x="194.5" y="239.5" width="108" height="87" rx="1" class="hollow"/>
+    <polygon points="194.5,239.5 302.5,239.5 302.5,314.5 290.5,326.5 206.5,326.5 194.5,314.5" class="hollow"/>
+    <rect x="358.5" y="71.5" width="91" height="15" rx="2" class="hollow"/>
     <circle cx="365" cy="79" r="3.5" class="ink"/>
     <circle cx="381" cy="79" r="3.5" class="ink"/>
     <circle cx="396" cy="79" r="3.5" class="ink"/>

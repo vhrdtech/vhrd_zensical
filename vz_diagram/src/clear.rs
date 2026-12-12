@@ -3,7 +3,7 @@
 use crate::geom::{Bx, P, edges, segment_distance, segment_enters, segments_distance};
 use crate::layout::Map;
 use crate::scene::{Kind, Thing};
-use crate::svg::drawn_radius;
+use crate::svg::led_box;
 use vz_core::board::diagram::Shape;
 
 /// How near, in px, a leader passes a part it does not name, where the layout can keep it farther
@@ -32,10 +32,8 @@ impl Keep {
         };
         let b = map.bx(*body);
         Some(match shape {
-            Shape::Led | Shape::Button => Self::Round(
-                b.centre(),
-                drawn_radius(*shape, b.width().min(b.height()) / 2.0),
-            ),
+            Shape::Button => Self::Round(b.centre(), b.width().min(b.height()) / 2.0),
+            Shape::Led => Self::Box(led_box(b)),
             Shape::Box | Shape::Shell | Shape::Pads => Self::Box(b),
         })
     }

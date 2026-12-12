@@ -3,7 +3,9 @@
 use super::{error_files, fixtures, read};
 use std::collections::BTreeMap;
 use vz_core::board::block::{self, BlockError};
-use vz_core::board::diagram::{Diagram, DiagramError, Item, Lists, Look, ResolveError, Target};
+use vz_core::board::diagram::{
+    Colour, Diagram, DiagramError, Item, Lists, Look, ResolveError, Shape, Target,
+};
 use vz_core::board::snapshot::{PadShape, Snapshot, SnapshotError};
 use vz_core::board::{Layer, Mm, Point, Side};
 use vz_core::numbers;
@@ -131,6 +133,10 @@ fn the_diagram_fixture_reads_and_resolves() {
     assert_eq!(d.sides, [Side::Front, Side::Back]);
     assert_eq!(d.elements["J1"].note.as_deref(), Some("to your computer"));
     assert_eq!(
+        (d.elements["U1"].shape, d.elements["U1"].colour),
+        (Some(Shape::Box), Some(Colour::Teal))
+    );
+    assert_eq!(
         d.elements["hub"].target,
         Target::Region(Layer::Blocks, "USB Hub".to_owned())
     );
@@ -184,7 +190,7 @@ fn every_diagram_error_fixture_fails_with_its_kind() {
         "sides",
         "empty-group",
         "turn",
-        "region-shape",
+        "region-part",
         "unknown",
         "no-footprint",
         "no-region",
@@ -205,7 +211,7 @@ fn every_diagram_error_fixture_fails_with_its_kind() {
             Err(DiagramError::Sides { .. }) => "sides",
             Err(DiagramError::EmptyGroup { .. }) => "empty-group",
             Err(DiagramError::Turn { .. }) => "turn",
-            Err(DiagramError::RegionShape { .. }) => "region-shape",
+            Err(DiagramError::RegionPart { .. }) => "region-part",
             Ok(d) => match d.check(&s).as_slice() {
                 [problem] => resolve_kind(problem),
                 problems => panic!("{}: {problems:?}", path.display()),

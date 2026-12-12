@@ -1,9 +1,10 @@
-//! The footprints: reference, place, body box and a connector's pads, in each footprint's own coordinates; and the
-//! board's holes.
+//! The footprints: reference, place, body box and outline and a connector's pads, in each footprint's own
+//! coordinates; and the board's holes.
 
 use crate::{Note, mm, placed, point};
 use erc_model::layout::{self as kicad, Geom, Layout, Pt};
 use std::collections::BTreeSet;
+use vz_core::board::Point;
 use vz_core::board::snapshot::{Footprint, Hole, Pad, PadShape, Rect, Size};
 use vz_core::board::{Deg, Side, is_name};
 
@@ -13,6 +14,16 @@ pub(crate) fn footprints(
     origin: Pt,
     notes: &mut Vec<Note>,
 ) -> (Vec<Footprint>, Vec<Hole>) {
+    let body_layers: Vec<&str> = layout
+        .layers
+        .iter()
+        .filter(|l| {
+            l.user_name
+                .as_deref()
+                .is_some_and(|n| BODY_LAYERS.contains(&n))
+        })
+        .map(|l| l.name.as_str())
+        .collect();
     let mut taken = BTreeSet::new();
     let mut out = Vec::new();
     let mut holes = Vec::new();
@@ -37,6 +48,14 @@ pub(crate) fn footprints(
             continue;
         }
         let frame = Frame::of(part);
+        let drawing = [
+            Drawing::Suffix(".Fab"),
+            Drawing::Layers(&body_layers),
+            Drawing::Suffix(".CrtYd"),
+        ]
+        .into_iter()
+        .find_map(|d| body(part, &frame, d));
+        let (body, outline) = drawing.map_or((None, Vec::new()), |(b, o)| (Some(b), o));
         out.push(Footprint {
             reference: part.reference.clone(),
             value: part.value.clone(),
@@ -47,7 +66,8 @@ pub(crate) fn footprints(
             },
             at: placed(part.at, origin),
             rotation: Deg(part.rotation),
-            body: body(part, &frame, ".Fab").or_else(|| body(part, &frame, ".CrtYd")),
+            body,
+            outline,
             connector,
             pads: if connector {
                 pads.iter().map(|p| pad(p, &frame, part.rotation)).collect()
@@ -115,20 +135,45 @@ impl Frame {
     }
 }
 
-/// The box of the footprint's drawing on its layer ending in `suffix` (`.Fab`, `.CrtYd`), in its own coordinates;
-/// none when it draws nothing there or its box has no area
-fn body(f: &kicad::Footprint, frame: &Frame, suffix: &str) -> Option<Rect> {
+/// The user names of the layers a library draws a part's body on, front and back
+const BODY_LAYERS: [&str; 2] = ["Body.F", "Body.B"];
+
+/// Points this close, in nanometres, are one
+const SAME: f64 = 1_000.0;
+
+/// The layers a footprint's body is drawn on
+#[derive(Clone, Copy)]
+enum Drawing<'a> {
+    /// Those whose name ends so: `.Fab`, `.CrtYd`
+    Suffix(&'static str),
+    /// These by name
+    Layers(&'a [&'a str]),
+}
+
+impl Drawing<'_> {
+    fn holds(self, layer: &str) -> bool {
+        match self {
+            Self::Suffix(s) => layer.ends_with(s),
+            Self::Layers(names) => names.contains(&layer),
+        }
+    }
+}
+
+/// The box of the footprint's drawing on `layers`, and its outline when that is not the box, in its own
+/// coordinates; none when it draws nothing there or its box has no area
+fn body(f: &kicad::Footprint, frame: &Frame, layers: Drawing<'_>) -> Option<(Rect, Vec<Point>)> {
     let mut points: Vec<(f64, f64)> = Vec::new();
-    for g in f.graphics.iter().filter(|g| g.layer.ends_with(suffix)) {
+    let mut pieces: Vec<Vec<(f64, f64)>> = Vec::new();
+    for g in f.graphics.iter().filter(|g| layers.holds(&g.layer)) {
         match &g.geom {
-            Geom::Line(a, b) | Geom::Rect(a, b) => {
-                points.extend([frame.local(*a), frame.local(*b)]);
-                if matches!(g.geom, Geom::Rect(..)) {
-                    points.extend([
-                        frame.local(Pt::new(a.x, b.y)),
-                        frame.local(Pt::new(b.x, a.y)),
-                    ]);
-                }
+            Geom::Line(a, b) => pieces.push(vec![frame.local(*a), frame.local(*b)]),
+            Geom::Rect(a, b) => {
+                let corners =
+                    [*a, Pt::new(b.x, a.y), *b, Pt::new(a.x, b.y)].map(|p| frame.local(p));
+                points.extend(corners);
+                pieces.push(vec![
+                    corners[0], corners[1], corners[2], corners[3], corners[0],
+                ]);
             }
             Geom::Circle { center, radius } => {
                 let (x, y) = frame.local(*center);
@@ -136,33 +181,96 @@ fn body(f: &kicad::Footprint, frame: &Frame, suffix: &str) -> Option<Rect> {
                 points.extend([(x - r, y - r), (x + r, y + r)]);
             }
             Geom::Arc { start, mid, end } => {
-                points.extend(arc_box(
-                    frame.local(*start),
-                    frame.local(*mid),
-                    frame.local(*end),
-                ));
+                let (s, m, e) = (frame.local(*start), frame.local(*mid), frame.local(*end));
+                points.extend(arc_box(s, m, e));
+                pieces.push(vec![s, m, e]);
             }
-            Geom::Poly(p) => points.extend(p.iter().map(|p| frame.local(*p))),
-            Geom::Bezier(c) => points.extend(c.iter().map(|p| frame.local(*p))),
+            Geom::Poly(p) => {
+                let mut ring: Vec<(f64, f64)> = p.iter().map(|p| frame.local(*p)).collect();
+                if let Some(&first) = ring.first() {
+                    ring.push(first);
+                }
+                pieces.push(ring);
+            }
+            Geom::Bezier(c) => {
+                points.extend(c.iter().map(|p| frame.local(*p)));
+                pieces.push(vec![frame.local(c[0]), frame.local(c[3])]);
+            }
         }
     }
+    points.extend(pieces.iter().flatten().copied());
     let (mut min, mut max) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
     for (x, y) in points {
         min = (min.0.min(x), min.1.min(y));
         max = (max.0.max(x), max.1.max(y));
     }
     let nm = |v: f64| mm(v.round() as i64);
+    let at = |(x, y): (f64, f64)| Point { x: nm(x), y: nm(y) };
     let rect = Rect {
-        min: vz_core::board::Point {
-            x: nm(min.0),
-            y: nm(min.1),
-        },
-        max: vz_core::board::Point {
-            x: nm(max.0),
-            y: nm(max.1),
-        },
+        min: at(min),
+        max: at(max),
     };
-    (rect.min.x < rect.max.x && rect.min.y < rect.max.y).then_some(rect)
+    if !(rect.min.x < rect.max.x && rect.min.y < rect.max.y) {
+        return None;
+    }
+    let outline = loops(pieces)
+        .into_iter()
+        .max_by(|a, b| area(a).total_cmp(&area(b)))
+        .filter(|l| area(l) > 0.0 && !is_box(l, min, max))
+        .map(|l| l.into_iter().map(at).collect())
+        .unwrap_or_default();
+    Some((rect, outline))
+}
+
+fn same(a: (f64, f64), b: (f64, f64)) -> bool {
+    (a.0 - b.0).abs() <= SAME && (a.1 - b.1).abs() <= SAME
+}
+
+/// The closed loops the pieces make end to end, each without its closing point; pieces that close no loop are
+/// left out
+fn loops(mut pieces: Vec<Vec<(f64, f64)>>) -> Vec<Vec<(f64, f64)>> {
+    let mut out = Vec::new();
+    while let Some(mut path) = pieces.pop() {
+        while let (Some(&start), Some(&end)) = (path.first(), path.last()) {
+            if path.len() > 3 && same(start, end) {
+                path.pop();
+                out.push(path);
+                break;
+            }
+            let Some(i) = pieces.iter().position(|p| {
+                p.first().is_some_and(|&a| same(a, end)) || p.last().is_some_and(|&b| same(b, end))
+            }) else {
+                break;
+            };
+            let mut next = pieces.swap_remove(i);
+            if !next.first().is_some_and(|&a| same(a, end)) {
+                next.reverse();
+            }
+            path.extend(next.into_iter().skip(1));
+        }
+    }
+    out
+}
+
+/// The area a loop encloses
+fn area(l: &[(f64, f64)]) -> f64 {
+    let n = l.len();
+    (0..n)
+        .map(|i| {
+            let (a, b) = (l[i], l[(i + 1) % n]);
+            a.0 * b.1 - b.0 * a.1
+        })
+        .sum::<f64>()
+        .abs()
+        / 2.0
+}
+
+/// Whether a loop is the box from `min` to `max`, a corner cut or not: five points at most, each on its edges
+fn is_box(l: &[(f64, f64)], min: (f64, f64), max: (f64, f64)) -> bool {
+    let on = |v: f64, a: f64, b: f64| (v - a).abs() <= SAME || (v - b).abs() <= SAME;
+    l.len() <= 5
+        && l.iter()
+            .all(|&(x, y)| on(x, min.0, max.0) || on(y, min.1, max.1))
 }
 
 /// The points that bound an arc: its ends, and each point of its circle due left, right, up or down that the arc

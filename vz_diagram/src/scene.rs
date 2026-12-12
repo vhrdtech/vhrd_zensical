@@ -3,7 +3,7 @@
 
 use crate::geom::{Bx, P, arc_points, area, cubics};
 use std::collections::BTreeSet;
-use vz_core::board::diagram::{Diagram, Item, Look, Selection, Shape, Turn};
+use vz_core::board::diagram::{Colour, Diagram, Item, Look, Selection, Shape, Turn};
 use vz_core::board::snapshot::{Footprint, Loop, Snapshot};
 use vz_core::board::{Layer, Point, Side};
 
@@ -91,11 +91,14 @@ pub(crate) enum Kind {
     },
     /// A region of the Rooms layer: dashed outlines
     Room { polygons: Vec<Vec<P>> },
-    /// A part: its body's box, how it is drawn and, for its pads, a dot each
+    /// A part: its body's box, how it is drawn, for its pads a dot each, its body's outline when it is no box
+    /// (empty when it is) and the colour it is filled with
     Part {
         body: Bx,
         shape: Shape,
         dots: Vec<Dot>,
+        outline: Vec<P>,
+        colour: Option<Colour>,
     },
 }
 
@@ -138,15 +141,21 @@ impl Thing {
                 .max_by(|a, b| area(a).total_cmp(&area(b)))
                 .cloned()
                 .unwrap_or_default(),
-            Kind::Part { body, shape, .. } => match shape {
-                Shape::Led | Shape::Button => {
+            Kind::Part {
+                body,
+                shape,
+                outline,
+                ..
+            } => match shape {
+                Shape::Box | Shape::Shell | Shape::Pads if outline.len() >= 3 => outline.clone(),
+                Shape::Button => {
                     let (c, r) = (body.centre(), body.width().min(body.height()) / 2.0);
                     cubics(c, r, 0.0, std::f64::consts::TAU)
                         .into_iter()
                         .flat_map(|[a, _, end]| [a, end])
                         .collect()
                 }
-                Shape::Box | Shape::Shell | Shape::Pads => body.corners().to_vec(),
+                Shape::Box | Shape::Shell | Shape::Pads | Shape::Led => body.corners().to_vec(),
             },
         }
     }
@@ -290,16 +299,22 @@ fn shape_of(f: &Footprint) -> Shape {
     }
 }
 
-/// A footprint as a part drawn as `shape`; an LED's or a button's body is the square of its round mark
-fn part(f: &Footprint, shape: Shape) -> Kind {
+/// A footprint as a part drawn as `shape`, filled in `colour`; a button's body is the square of its round mark
+fn part(f: &Footprint, shape: Shape, colour: Option<Colour>) -> Kind {
     let body = body(f);
     let body = match shape {
-        Shape::Led | Shape::Button => {
+        Shape::Button => {
             let c = body.centre();
             let r = (body.width().min(body.height()) / 2.0).max(DOT_MIN);
             Bx::new(c.x - r, c.y - r, c.x + r, c.y + r)
         }
-        Shape::Box | Shape::Shell | Shape::Pads => body,
+        Shape::Box | Shape::Shell | Shape::Pads | Shape::Led => body,
+    };
+    let outline = match shape {
+        Shape::Box | Shape::Shell | Shape::Pads if f.outline.len() >= 3 => {
+            f.outline.iter().map(|p| place(f, pt(*p))).collect()
+        }
+        _ => Vec::new(),
     };
     let dots = match shape {
         Shape::Pads => f
@@ -312,7 +327,13 @@ fn part(f: &Footprint, shape: Shape) -> Kind {
             .collect(),
         Shape::Box | Shape::Shell | Shape::Led | Shape::Button => Vec::new(),
     };
-    Kind::Part { body, shape, dots }
+    Kind::Part {
+        body,
+        shape,
+        dots,
+        outline,
+        colour,
+    }
 }
 
 /// The caption of an item: its element's label and note, else its reference or region label
@@ -354,8 +375,13 @@ pub(crate) fn scenes(
                 let kind = match item {
                     Item::Footprint(reference) => match snapshot.footprint(reference) {
                         Some(f) if f.side == side => {
-                            let named = diagram.element_of(item).and_then(|(_, e)| e.shape);
-                            part(f, named.unwrap_or_else(|| shape_of(f)))
+                            let element = diagram.element_of(item).map(|(_, e)| e);
+                            let named = element.and_then(|e| e.shape);
+                            part(
+                                f,
+                                named.unwrap_or_else(|| shape_of(f)),
+                                element.and_then(|e| e.colour),
+                            )
                         }
                         _ => continue,
                     },
@@ -436,9 +462,17 @@ fn mirror_kind(kind: Kind, f: &impl Fn(P) -> P) -> Kind {
         Kind::Room { polygons } => Kind::Room {
             polygons: polys(polygons),
         },
-        Kind::Part { body, shape, dots } => Kind::Part {
+        Kind::Part {
+            body,
+            shape,
+            dots,
+            outline,
+            colour,
+        } => Kind::Part {
             body: bx(body),
             shape,
+            outline: outline.into_iter().map(f).collect(),
+            colour,
             dots: dots
                 .into_iter()
                 .map(|d| Dot {
