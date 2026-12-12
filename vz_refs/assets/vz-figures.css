@@ -14,6 +14,7 @@
   --vz-fig-amber: #96570a;
   --vz-fig-teal: #1f7070;
   --vz-fig-tint: 0.22;
+  --vz-fig-dim: 0.35;
 }
 [data-md-color-scheme="slate"] {
   --vz-fig-ink: #ececec;
@@ -26,6 +27,7 @@
   --vz-fig-amber: #ecbd6a;
   --vz-fig-teal: #86d6d6;
   --vz-fig-tint: 0.24;
+  --vz-fig-dim: 0.4;
 }
 
 .md-typeset figure.vz-figure {
@@ -157,3 +159,7 @@
 .vz-svg .tint-amber { fill: var(--vz-fig-amber); }
 .vz-svg .tint-teal { fill: var(--vz-fig-teal); }
 .vz-svg .tint-accent { fill: var(--vz-fig-accent); }
+/* a group drawn faint: what a figure shows for context only */
+.vz-svg .dim {
+  opacity: var(--vz-fig-dim);
+}
