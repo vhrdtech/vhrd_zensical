@@ -13,6 +13,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - `vz-casts.css` names its terminal palette `--vz-ansi-N` (was `--vz-cast-N`) (CAST-2).
 
+### Fixed
+
+- A playing recording takes the new colours when the reader switches between light and dark (CAST-2).
+
 ## [0.8.0] - 2026-12-11
 
 ### Added

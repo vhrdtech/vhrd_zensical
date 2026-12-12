@@ -23,6 +23,10 @@ function element(tag, attrs = {}) {
     getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; },
     setAttribute(name, value) { this.attrs[name] = String(value); },
     appendChild(child) { this.children.push(child); return child; },
+    replaceChild(child, old) {
+      this.children[this.children.indexOf(old)] = child;
+      return old;
+    },
     insertBefore(child, before) {
       const i = this.children.indexOf(before);
       this.children.splice(i < 0 ? this.children.length : i, 0, child);
@@ -52,9 +56,17 @@ function page({ href = "https://x.test/book/power/", casts = 1, font = ' "Roboto
   let observerOptions = null;
   const created = [];
   const media = { "(min-width: 40rem)": wide, "(prefers-reduced-motion: reduce)": calm };
+  const disposed = [];
+  let mutationFn = null;
+  let mutationTarget = null;
+  let mutationOptions = null;
   const window = {
     matchMedia: (q) => ({ matches: media[q] ?? false }),
     getComputedStyle: () => ({ getPropertyValue: (n) => (n === "--md-code-font-family" ? font : "") }),
+  };
+  window.MutationObserver = class {
+    constructor(fn) { mutationFn = fn; }
+    observe(target, options) { mutationTarget = target; mutationOptions = options; }
   };
   if (observer) {
     window.IntersectionObserver = class {
@@ -73,12 +85,17 @@ function page({ href = "https://x.test/book/power/", casts = 1, font = ' "Roboto
     body,
     createElement: (tag) => element(tag),
     querySelector: (sel) => (sel === 'script[src*="vz-casts.js"]' ? { src: SRC } : null),
-    querySelectorAll: (sel) => (sel === "figure.vz-cast[data-vz-cast]" ? figures : []),
+    querySelectorAll: (sel) => {
+      if (sel === "figure.vz-cast[data-vz-cast]") return figures;
+      if (sel === "figure.vz-cast-live") return figures.filter((f) => f.classList.contains("vz-cast-live"));
+      return [];
+    },
     addEventListener: () => {},
   };
   vm.runInNewContext(SCRIPT, { window, document, URL, Promise, Error });
   const p = {
-    figures, head, body, observed, created, media,
+    figures, head, body, observed, created, media, disposed,
+    watched: () => [mutationTarget, mutationOptions],
     options: () => observerOptions,
     // the figures come into view (or leave it)
     see: (els = figures, isIntersecting = true) => observerFn(els.map((target) => ({ target, isIntersecting }))),
@@ -86,7 +103,12 @@ function page({ href = "https://x.test/book/power/", casts = 1, font = ' "Roboto
     loadPlayer: async (ok = true) => {
       const script = body.children.find((c) => c.tagName === "SCRIPT");
       if (ok) {
-        window.AsciinemaPlayer = { create: (src, mount, opts) => created.push({ src, mount, opts }) };
+        window.AsciinemaPlayer = {
+          create: (src, mount, opts) => {
+            const n = created.push({ src, mount, opts });
+            return { getCurrentTime: () => 4.5, dispose: () => disposed.push(n - 1) };
+          },
+        };
         script.onload();
       } else {
         script.onerror(new Error("404"));
@@ -94,6 +116,11 @@ function page({ href = "https://x.test/book/power/", casts = 1, font = ' "Roboto
       await new Promise((r) => setTimeout(r, 0));
     },
     navigate: (more) => { figures.push(...more); subscriber(); },
+    // the reader switches between light and dark
+    switchScheme: async () => {
+      mutationFn([{ type: "attributes", attributeName: "data-md-color-scheme" }]);
+      await new Promise((r) => setTimeout(r, 0));
+    },
   };
   return p;
 }
@@ -187,4 +214,24 @@ test("a page without a code font variable leaves the player's own font", async (
   p.see();
   await p.loadPlayer();
   assert.equal("terminalFontFamily" in p.created[0].opts, false);
+});
+
+test("a switch between light and dark starts each playing recording again where it was", async () => {
+  const p = page({ casts: 2 });
+  p.see([p.figures[0]]);
+  await p.loadPlayer();
+  const [target, options] = p.watched();
+  assert.equal(target, p.body);
+  assert.deepEqual({ ...options, attributeFilter: [...options.attributeFilter] }, {
+    attributes: true, attributeFilter: ["data-md-color-scheme"],
+  });
+  await p.switchScheme();
+  assert.deepEqual(p.disposed, [0], "the first player is let go, the figure not playing is left alone");
+  assert.equal(p.created.length, 2);
+  const again = p.created[1];
+  assert.equal(again.src, "https://x.test/book/casts/run0.cast");
+  assert.equal(again.opts.startAt, 4.5);
+  assert.equal(p.figures[0].children[0], again.mount, "the new player takes the old one's place");
+  assert.equal(p.figures[0].children.filter((c) => c.className === "vz-cast-player").length, 1);
+  assert.equal(p.figures[0].transcript.hidden, true);
 });

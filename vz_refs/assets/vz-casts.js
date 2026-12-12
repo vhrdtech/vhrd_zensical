@@ -4,7 +4,9 @@
 // reduced motion, the script loads the self-hosted asciinema-player beside it (vz-asciinema-player.js and .css,
 // loaded once per page) and swaps the player in for the transcript: autoplaying, looping, idle time cut to 2 s.
 // A narrow screen, reduced motion, no JavaScript or a player that fails to load keep the transcript. Pages that
-// instant navigation loads later are scanned too.
+// instant navigation loads later are scanned too. The player reads its colours from the page's scheme once, when it
+// starts: when the reader switches between light and dark, each playing recording starts again where it was, in the
+// new scheme's colours.
 (function () {
   var WIDE = "(min-width: 40rem)";
   var CALM = "(prefers-reduced-motion: reduce)";
@@ -14,6 +16,8 @@
   // The player measures its cells with the font it is given, and it reads that font outside .vz-cast, where the
   // page's code font is not set: left alone it measures one font and draws another, and a wide line is clipped.
   var FONT_VAR = "--md-code-font-family";
+  // The attribute the theme switches between light and dark on the page's body
+  var SCHEME = "data-md-color-scheme";
 
   var self = document.currentScript;
   var here = self && self.src ? self.src : "";
@@ -23,6 +27,7 @@
   }
   var loading = null;
   var observer = null;
+  var watching = false;
 
   function matches(query) {
     return typeof window.matchMedia === "function" && window.matchMedia(query).matches;
@@ -58,23 +63,52 @@
     return out;
   }
 
+  // Starts the player in `figure`, `startAt` seconds in; a player already there is replaced
+  function mount(ap, figure, startAt) {
+    var old = figure.querySelector(".vz-cast-player");
+    var div = document.createElement("div");
+    div.className = "vz-cast-player";
+    if (old) figure.replaceChild(div, old);
+    else figure.insertBefore(div, figure.firstChild);
+    var opts = options(div);
+    if (startAt > 0) opts.startAt = startAt;
+    figure.vzCastPlayer = ap.create(figure.getAttribute("data-vz-cast-url"), div, opts);
+  }
+
   function play(figure) {
-    var cast = figure.getAttribute("data-vz-cast-url");
     player().then(
       function (ap) {
         if (figure.querySelector(".vz-cast-player")) return;
-        var mount = document.createElement("div");
-        mount.className = "vz-cast-player";
-        figure.insertBefore(mount, figure.firstChild);
-        ap.create(cast, mount, options(mount));
+        mount(ap, figure, 0);
         var transcript = figure.querySelector(".vz-cast-transcript");
         if (transcript) transcript.hidden = true;
         figure.classList.add("vz-cast-live");
+        watchScheme();
       },
       function () {
         // the player did not load: the transcript stays
       }
     );
+  }
+
+  // Each playing recording again, where it was, in the colours of the scheme the reader switched to
+  function recolour() {
+    var live = document.querySelectorAll("figure.vz-cast-live");
+    if (live.length === 0) return;
+    player().then(function (ap) {
+      for (var i = 0; i < live.length; i++) {
+        var old = live[i].vzCastPlayer;
+        var at = old && typeof old.getCurrentTime === "function" ? old.getCurrentTime() || 0 : 0;
+        if (old && typeof old.dispose === "function") old.dispose();
+        mount(ap, live[i], at);
+      }
+    });
+  }
+
+  function watchScheme() {
+    if (watching || typeof window.MutationObserver !== "function" || !document.body) return;
+    watching = true;
+    new window.MutationObserver(recolour).observe(document.body, { attributes: true, attributeFilter: [SCHEME] });
   }
 
   function seen(entries) {
