@@ -1,7 +1,8 @@
 //! `vz check`: the book's frame against its `book_checks.toml` ([`vz_core::frame`]): the nav in level order, a
 //! level on every page, no page twice, no bare `rust` fence beyond the waived counts, no stale generated output,
 //! figures that follow the page's scheme (inlined, classes only, labelled) unless waived, terminal recordings whose
-//! recording and transcript are there; `extra.vz_social` and `extra.vz_comments` settings that cannot work; a feature in use whose
+//! recording and transcript are there, numbered figures, tables and recordings with labels unique in the book and
+//! references to labels that exist, and the numbers extension on when a page uses them; `extra.vz_social` and `extra.vz_comments` settings that cannot work; a feature in use whose
 //! stylesheet or script `extra_css` or `extra_javascript` does not list. With `--links`, the built site's links
 //! too ([`crate::links`]).
 //! Pages are read from the docs folder, so a book that copies pages from other repositories assembles them first;
@@ -18,6 +19,7 @@ use std::path::{Path, PathBuf};
 use vc_ui::{Exit, Paint};
 use vz_core::casts;
 use vz_core::frame::{self, Checks, ChecksError, Files, Nav, NavError, Page, Problem};
+use vz_core::numbers;
 use vz_core::sources::{Sources, SourcesError};
 use vz_refs::read::FileError;
 
@@ -42,7 +44,7 @@ struct Args {
 pub(crate) fn command() -> Command {
     <Args as clap::Args>::augment_args(
         Command::new("check")
-            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files, figures, recordings; --links: the built site's links")
+            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files, figures, recordings, numbered items; --links: the built site's links")
             .display_order(45),
     )
     .after_help(
@@ -116,9 +118,9 @@ impl Error for CheckError {
 
 pub(crate) fn run(matches: &ArgMatches) -> Result<Exit, Box<dyn Error>> {
     let args = Args::from_arg_matches(matches)?;
-    let (checked, problems) = check(&args.root)?;
+    let (checked, problems, mut extra) = check(&args.root)?;
     let book = Book::read(&args.root).map_err(CheckError::Book)?;
-    let mut extra = crate::social::problems(&book);
+    extra.extend(crate::social::problems(&book));
     extra.extend(crate::comments::problems(&book));
     extra.extend(crate::listed::problems(&book));
     let mut warnings = Vec::new();
@@ -143,8 +145,9 @@ pub(crate) fn run(matches: &ArgMatches) -> Result<Exit, Box<dyn Error>> {
     Ok(Exit::SUCCESS)
 }
 
-/// Checks the frame of the book at `root`: what was checked, for the report, and every problem found
-fn check(root: &Path) -> Result<(Written, Vec<Problem>), CheckError> {
+/// Checks the frame of the book at `root`: what was checked, for the report, every problem found, and the pages
+/// that number items or refer to them while the numbers extension is off
+fn check(root: &Path) -> Result<(Written, Vec<Problem>, Vec<String>), CheckError> {
     let book = Book::read(root).map_err(CheckError::Book)?;
     let path = root.join(frame::FILE);
     let checks =
@@ -161,6 +164,11 @@ fn check(root: &Path) -> Result<(Written, Vec<Problem>), CheckError> {
         sources: sources.as_ref(),
     };
     let problems = frame::check(&checks, &nav, &mut files, &generated);
+    let numbers_off = if book.has_extension(numbers::EXTENSION) {
+        Vec::new()
+    } else {
+        unnumbered(&nav, &mut files)
+    };
     let checked = Written {
         did: Did::Checked,
         path,
@@ -171,7 +179,29 @@ fn check(root: &Path) -> Result<(Written, Vec<Problem>), CheckError> {
             checks.outside.len()
         ),
     };
-    Ok((checked, problems))
+    Ok((checked, problems, numbers_off))
+}
+
+/// The pages that label an item or refer to one, one line each; for a book without the numbers extension, whose
+/// captions then go without numbers and whose references stay as written
+fn unnumbered(nav: &Nav, files: &mut BookFiles<'_>) -> Vec<String> {
+    nav.pages
+        .iter()
+        .filter(|p| {
+            files
+                .page(&p.page)
+                .ok()
+                .flatten()
+                .is_some_and(|page| numbers::uses_numbers(&page.text))
+        })
+        .map(|p| {
+            format!(
+                "{}: numbers a figure, table or recording, or refers to one, but \"{}\" is not in markdown_extensions",
+                p.page,
+                numbers::EXTENSION
+            )
+        })
+        .collect()
 }
 
 /// The sources file the code link extension names, when it does
@@ -370,7 +400,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("pages/generated/x")).unwrap();
         std::fs::write(dir.join("pages/generated/x/used.txt"), "1\n").unwrap();
         std::fs::write(dir.join("pages/generated/orphan.txt"), "2\n").unwrap();
-        let (_, problems) = check(&dir).unwrap();
+        let (_, problems, _) = check(&dir).unwrap();
         assert_eq!(
             problems.iter().map(Problem::to_string).collect::<Vec<_>>(),
             ["pages/generated/orphan.txt: no page in the nav includes it"]
@@ -398,7 +428,7 @@ mod tests {
         )
         .unwrap();
         page(&dir, "docs", "lib/a.md", "```rust\nfn a() {}\n```\n");
-        let (checked, problems) = check(&dir).unwrap();
+        let (checked, problems, _) = check(&dir).unwrap();
         assert_eq!(problems, []);
         assert_eq!(checked.what, "1 pages in 1 parts and 0 shelves");
         let sources = std::fs::read_to_string(dir.join("sources.toml")).unwrap();
@@ -407,7 +437,7 @@ mod tests {
             format!("{sources}pinned = true\n"),
         )
         .unwrap();
-        let (_, problems) = check(&dir).unwrap();
+        let (_, problems, _) = check(&dir).unwrap();
         assert_eq!(
             problems.iter().map(Problem::to_string).collect::<Vec<_>>(),
             ["lib/a.md: 1 bare `rust` fences, 3 waived: lower its count in book_checks.toml to 1"]
@@ -445,7 +475,7 @@ mod tests {
             "outside = []\nlogos = [\"pages/assets/logo.svg\"]\n[[part]]\ntitle = \"Basic\"\nlevel = \"basic\"\n",
         )
         .unwrap();
-        let (_, problems) = check(&dir).unwrap();
+        let (_, problems, _) = check(&dir).unwrap();
         assert_eq!(
             problems.iter().map(Problem::to_string).collect::<Vec<_>>(),
             [
@@ -475,11 +505,11 @@ mod tests {
         )
         .unwrap();
         std::fs::write(dir.join("docs/generated/w.txt"), "$ x\n").unwrap();
-        let (_, problems) = check(&dir).unwrap();
+        let (_, problems, _) = check(&dir).unwrap();
         assert_eq!(problems, []);
         std::fs::write(dir.join("docs/generated/w.cast"), long_event).unwrap();
         std::fs::remove_file(dir.join("docs/generated/w.txt")).unwrap();
-        let (_, problems) = check(&dir).unwrap();
+        let (_, problems, _) = check(&dir).unwrap();
         assert_eq!(
             problems.iter().map(Problem::to_string).collect::<Vec<_>>(),
             [
