@@ -1,12 +1,12 @@
 //! The files a book serves beside its pages.
 //!
 //! They are the stylesheets and scripts of the cards, code, review marks, figures, search clear button, terminal
-//! recordings and comments on a selection, with the asciinema-player the recordings' script loads. `vz` writes them into the book's docs folder at every build; they never belong in git. The book registers
+//! recordings, comments on a selection and command copy buttons, with the asciinema-player the recordings' script loads. `vz` writes them into the book's docs folder at every build; they never belong in git. The book registers
 //! them in `zensical.toml`:
 //!
 //! ```toml
 //! [project]
-//! extra_css = ["stylesheets/vz-refs.css", "stylesheets/vz-code.css", "stylesheets/vz-review.css", "stylesheets/vz-figures.css", "stylesheets/vz-search-clear.css", "stylesheets/vz-casts.css", "stylesheets/vz-comments.css"]
+//! extra_css = ["stylesheets/vz-refs.css", "stylesheets/vz-code.css", "stylesheets/vz-review.css", "stylesheets/vz-figures.css", "stylesheets/vz-search-clear.css", "stylesheets/vz-casts.css", "stylesheets/vz-comments.css", "stylesheets/vz-copy.css"]
 //! extra_javascript = ["javascripts/vz-refs.js", "javascripts/vz-review.js", "javascripts/vz-search-clear.js", "javascripts/vz-casts.js", "javascripts/vz-comments.js"]
 //! ```
 //!
@@ -111,6 +111,20 @@ pub const COMMENTS_SCRIPT: Asset = Asset {
     text: include_str!("../assets/vz-comments.js"),
 };
 
+/// The per-command copy buttons of a shell session: the icon, shown on the block's hover
+pub const COPY_CSS: Asset = Asset {
+    path: "stylesheets/vz-copy.css",
+    what: "the command copy buttons' stylesheet",
+    text: include_str!("../assets/vz-copy.css"),
+};
+
+/// The script that gives each command of a shell session with two or more its own copy button
+pub const COPY_SCRIPT: Asset = Asset {
+    path: "javascripts/vz-copy.js",
+    what: "the command copy buttons' script",
+    text: include_str!("../assets/vz-copy.js"),
+};
+
 /// The asciinema-player release the kit vendors (`assets/asciinema-player`, Apache-2.0)
 pub const PLAYER_VERSION: &str = "3.18.0";
 
@@ -145,7 +159,7 @@ pub const PLAYER_LICENSE: Asset = Asset {
 };
 
 /// Every asset, in the order a report lists them
-pub const ALL: [Asset; 15] = [
+pub const ALL: [Asset; 17] = [
     CARD_CSS,
     CARD_SCRIPT,
     CODE_CSS,
@@ -158,6 +172,8 @@ pub const ALL: [Asset; 15] = [
     CASTS_SCRIPT,
     COMMENTS_CSS,
     COMMENTS_SCRIPT,
+    COPY_CSS,
+    COPY_SCRIPT,
     PLAYER_SCRIPT,
     PLAYER_CSS,
     PLAYER_LICENSE,
@@ -300,6 +316,12 @@ mod tests {
     fn the_search_clear_stylesheet_styles_the_button_the_script_writes() {
         assert!(SEARCH_CLEAR_SCRIPT.text.contains("\"vz-search-clear\""));
         assert!(SEARCH_CLEAR_CSS.text.contains("button.vz-search-clear"));
+    }
+
+    #[test]
+    fn the_copy_stylesheet_styles_the_button_the_script_writes() {
+        assert!(COPY_SCRIPT.text.contains("\"vz-copy\""));
+        assert!(COPY_CSS.text.contains("button.vz-copy"));
     }
 
     #[test]

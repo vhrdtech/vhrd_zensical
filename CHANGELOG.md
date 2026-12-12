@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Each command of a multi-command `console` block or transcript has a copy button; list `vz-copy.css` and `.js` (THEME-7).
+
 ## [0.8.0] - 2026-12-11
 
 ### Added

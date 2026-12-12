@@ -149,6 +149,13 @@ extra_javascript = ["javascripts/vz-search-clear.js"]
 
 - The copy button on a `console` block copies only the commands: `vz-code.css` hides the `$ ` prompts and the output lines while the button reads the block, so a paste runs as is.
 - A line after a trailing backslash is part of the command and is copied. A block without any prompt copies whole, as every other fence does.
+- A block with two or more commands also gets a copy button beside each command's first line, left of the block's own: it copies that command alone, without its prompt or output. A cast's transcript is such a block. The book lists the two files, which `vz prep` and `vz assets` write:
+
+```toml
+[project]
+extra_css = ["stylesheets/vz-copy.css"]
+extra_javascript = ["javascripts/vz-copy.js"]
+```
 
 ## Terminal recordings
 
