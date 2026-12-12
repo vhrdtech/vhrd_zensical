@@ -2,16 +2,15 @@
 //! the side nearest their item, and the leaders from the captions to the items
 
 use crate::RenderError;
+use crate::clear::{Keep, LEADER_GAP};
 use crate::geom::{
-    Bx, P, area, box_inside, edges, ray_hit, segment_distance, segment_enters, segments_cross,
+    Bx, P, area, box_inside, edges, ray_hit, segment_enters, segments_cross, segments_distance,
 };
 use crate::scene::{Kind, SideScene, Thing};
 use crate::spread::spread;
-use crate::svg::drawn_radius;
 use crate::text::{Block, Measured, Setting, measure};
 use std::collections::{BTreeMap, BTreeSet};
 use vz_core::board::diagram::Look;
-use vz_core::board::diagram::Shape;
 use vz_core::board::{Mm, Side};
 use vz_core::svg_geometry::{Anchor, TextMetrics};
 
@@ -43,12 +42,8 @@ const LEADER_OFF: f64 = 3.0;
 const DOT_IN: f64 = 5.0;
 /// Room between a side's title and what is under it
 const TITLE_GAP: f64 = 8.0;
-/// How close, in px, a leader passes another item at least; closer, its caption tries the next side
-const LEADER_CLEAR: f64 = 3.0;
 /// The step, in px, at which slanted leaders are tried along the bottom of a caption
 const SLANT_STEP: f64 = 4.0;
-/// How many times longer a leader may run on another side than the one that ran over an item on its nearest side
-const MOVED_STRETCH: f64 = 1.5;
 /// Two lines this close, in px, are one line to the book's near-miss rule (`vz_figures`: half its step)
 const NEAR_MISS_AGREE: f64 = 0.25;
 /// Two lines up to this far apart, in px, just miss each other (its largest near miss, and a margin)
@@ -167,9 +162,9 @@ pub(crate) struct Callout {
     /// The dot a leader into a region ends on
     pub(crate) dot: Option<P>,
     /// The thing it names, in its panel
-    thing: usize,
-    /// How many other items its leader runs over, and how many more it passes closer than [`LEADER_CLEAR`]
-    grazes: (usize, usize),
+    pub(crate) thing: usize,
+    /// How many parts and leaders its leader runs over, and how many more it passes nearer than they ask
+    clash: Clash,
 }
 
 /// One side of the board laid out
@@ -249,18 +244,20 @@ enum Attempt {
     Outside(Key),
     /// A caption moves to another edge
     Move(Key, Edge),
-    /// A caption's leader runs over an item on the first side, or runs too long there: it tries the second; with
-    /// the length of its leader
-    Graze(Key, Edge, Edge, f64),
-    /// A caption moved off an item goes back to its nearest side
-    Back(Key),
+    /// A caption's leader is not clear on a side: it tries the next one
+    Graze(Key, Tried, Edge),
+    /// A caption tried every side and settles on the clearest
+    Settle(Key, Edge),
 }
 
-/// A caption moved because its leader ran over an item
-struct Grazed {
-    /// The sides it ran over an item on
-    sides: Vec<Edge>,
-    /// How long, in px, its leader was on its nearest side
+/// What runs over a leader, and what passes too near
+type Clash = (usize, usize);
+
+/// One side a caption tried, how clear its leader was there and how long
+#[derive(Clone, Copy)]
+struct Tried {
+    edge: Edge,
+    clash: Clash,
     length: f64,
 }
 
@@ -269,9 +266,9 @@ struct Grazed {
 struct Decided {
     outside: BTreeSet<Key>,
     moved: BTreeMap<Key, Edge>,
-    /// Captions moved because their leader ran over an item
-    grazed: BTreeMap<Key, Grazed>,
-    /// Captions that stay on their nearest side, over an item or not
+    /// Captions whose leader was not clear, with the sides they tried
+    grazed: BTreeMap<Key, Vec<Tried>>,
+    /// Captions settled on the clearest side they tried
     stay: BTreeSet<Key>,
 }
 
@@ -293,7 +290,7 @@ pub(crate) fn lay_out(
     } else {
         vec![0.0; scenes.len()]
     };
-    let rounds = 4 + 4 * scenes.iter().map(|s| s.things.len()).sum::<usize>();
+    let rounds = 4 + 6 * scenes.iter().map(|s| s.things.len()).sum::<usize>();
     for _ in 0..rounds {
         match attempt(scenes, metrics, &title_widths, &decided)? {
             Attempt::Done(mut layout) => {
@@ -306,21 +303,12 @@ pub(crate) fn lay_out(
             Attempt::Move(key, edge) => {
                 decided.moved.insert(key, edge);
             }
-            Attempt::Graze(key, from, to, length) => {
+            Attempt::Graze(key, tried, to) => {
                 decided.moved.insert(key, to);
-                decided
-                    .grazed
-                    .entry(key)
-                    .or_insert(Grazed {
-                        sides: Vec::new(),
-                        length,
-                    })
-                    .sides
-                    .push(from);
+                decided.grazed.entry(key).or_default().push(tried);
             }
-            Attempt::Back(key) => {
-                decided.moved.remove(&key);
-                decided.grazed.remove(&key);
+            Attempt::Settle(key, edge) => {
+                decided.moved.insert(key, edge);
                 decided.stay.insert(key);
             }
         }
@@ -534,7 +522,8 @@ fn widest_side_caption(outers: &[Vec<Outer>], decided: &Decided) -> Option<Attem
 }
 
 /// The caption of `thing`, which does not fit on `edge`, moved to the nearest edge across from it
-/// What a leader over an item asks of the next attempt: its caption tries the next side, or goes back from it
+/// What a leader that is not clear asks of the next attempt: its caption tries the next side, or settles on the
+/// clearest it tried, the shortest of those; a clear leader beats a short one
 fn graze(
     p: usize,
     panel: &Panel,
@@ -544,29 +533,32 @@ fn graze(
 ) -> Option<Attempt> {
     let (c, tried) = callouts.iter().find_map(|c| {
         let key = (p, c.thing);
-        if decided.stay.contains(&key) {
-            return None;
-        }
-        match decided.grazed.get(&key) {
-            // moved off an item: it stays where it runs over none, unless its leader runs much longer there
-            Some(g) => (c.grazes.0 > 0 || length(&c.leader) > g.length * MOVED_STRETCH)
-                .then_some((c, Some(g))),
-            // moved off a crowded side: it stays where it went
-            None => (c.grazes.0 > 0 && !decided.moved.contains_key(&key)).then_some((c, None)),
-        }
+        let moved_for_room = decided.moved.contains_key(&key) && !decided.grazed.contains_key(&key);
+        let clear = c.clash == (0, 0);
+        (!clear && !moved_for_room && !decided.stay.contains(&key))
+            .then(|| (c, decided.grazed.get(&key).map_or(&[][..], Vec::as_slice)))
     })?;
     let key = (p, c.thing);
+    let here = Tried {
+        edge,
+        clash: c.clash,
+        length: length(&c.leader),
+    };
     let others: Vec<Edge> = Edge::ALL
         .into_iter()
-        .filter(|e| *e != edge && !tried.is_some_and(|g| g.sides.contains(e)))
+        .filter(|e| *e != edge && !tried.iter().any(|t| t.edge == *e))
         .collect();
     if others.is_empty() {
-        return Some(Attempt::Back(key));
+        let best = tried
+            .iter()
+            .chain([&here])
+            .min_by(|a, b| a.clash.cmp(&b.clash).then(a.length.total_cmp(&b.length)))
+            .map_or(edge, |t| t.edge);
+        return Some(Attempt::Settle(key, best));
     }
     let t = &panel.scene.things[c.thing];
     let to = nearest(panel.scene.content(), t.bounds().centre(), &others);
-    let first = tried.map_or_else(|| length(&c.leader), |g| g.length);
-    Some(Attempt::Graze(key, edge, to, first))
+    Some(Attempt::Graze(key, here, to))
 }
 
 /// How long a leader is, in px
@@ -581,8 +573,19 @@ fn move_caption(
     edge: Edge,
     decided: &Decided,
 ) -> Result<Attempt, RenderError> {
-    if decided.grazed.contains_key(&(p, thing)) {
-        return Ok(Attempt::Back((p, thing)));
+    if let Some(tried) = decided
+        .grazed
+        .get(&(p, thing))
+        .filter(|_| !decided.stay.contains(&(p, thing)))
+    {
+        // no room on a side it tried for a clear leader: it settles on the clearest where there was room
+        let best = tried
+            .iter()
+            .filter(|t| t.edge != edge)
+            .min_by(|a, b| a.clash.cmp(&b.clash).then(a.length.total_cmp(&b.length)));
+        if let Some(best) = best {
+            return Ok(Attempt::Settle((p, thing), best.edge));
+        }
     }
     if decided.moved.contains_key(&(p, thing)) {
         return Err(RenderError::Crowded {
@@ -803,11 +806,13 @@ fn place_edge(
             });
             return Err(k.map_or(group[0].thing, |k| group[k].thing));
         };
-        Ok(order
+        let mut callouts: Vec<Callout> = order
             .iter()
             .zip(at)
             .map(|(&k, a)| callout(panel, edge, group[k], content, a, reach))
-            .collect())
+            .collect();
+        row_gaps(&mut callouts);
+        Ok(callouts)
     };
     let mut best = routes(&order)?;
     for _ in 0..group.len() * group.len() {
@@ -825,7 +830,7 @@ fn place_edge(
     // neighbours trade places while that takes leaders off items or away from them, crossing none
     let grazing = |c: &[Callout]| {
         c.iter()
-            .fold((0, 0), |(o, n), c| (o + c.grazes.0, n + c.grazes.1))
+            .fold((0, 0), |(o, n), c| (o + c.clash.0, n + c.clash.1))
     };
     for _ in 0..group.len() {
         let n = grazing(&best);
@@ -852,6 +857,28 @@ fn crossing(callouts: &[Callout]) -> Option<(usize, usize)> {
         }
     }
     None
+}
+
+/// Counts each pair of leaders of one row that run nearer than [`LEADER_GAP`] without crossing, on both
+fn row_gaps(callouts: &mut [Callout]) {
+    for i in 0..callouts.len() {
+        for j in i + 1..callouts.len() {
+            let d = callouts[i]
+                .leader
+                .windows(2)
+                .flat_map(|s| {
+                    callouts[j]
+                        .leader
+                        .windows(2)
+                        .map(move |t| segments_distance(s[0], s[1], t[0], t[1]))
+                })
+                .fold(f64::INFINITY, f64::min);
+            if d > 0.0 && d < LEADER_GAP {
+                callouts[i].clash.1 += 1;
+                callouts[j].clash.1 += 1;
+            }
+        }
+    }
 }
 
 /// Whether two leaders cross
@@ -893,8 +920,15 @@ fn callout(panel: &Panel, edge: Edge, o: &Outer, content: Bx, along: f64, reach:
         .things
         .iter()
         .enumerate()
-        .filter(|(i, t)| *i != o.thing && !t.is_region())
-        .map(|(_, t)| keep(panel, edge, t))
+        .filter(|(i, _)| *i != o.thing)
+        .filter_map(|(_, t)| Keep::part(t, &panel.map))
+        .chain(
+            panel
+                .outer
+                .iter()
+                .flat_map(|c| c.leader.windows(2).map(|s| Keep::Line(s[0], s[1]))),
+        )
+        .map(|k| k.moved(|p| edge.local(p)))
         .collect();
     let route = Route {
         label: local,
@@ -903,7 +937,7 @@ fn callout(panel: &Panel, edge: Edge, o: &Outer, content: Bx, along: f64, reach:
         hard: &hard,
         soft: &soft,
     };
-    let (best, grazes) = route.best();
+    let (best, clash) = route.best();
     let mut leader: Vec<P> = best
         .iter()
         .map(|q| edge.global(*q))
@@ -925,7 +959,7 @@ fn callout(panel: &Panel, edge: Edge, o: &Outer, content: Bx, along: f64, reach:
         leader,
         dot,
         thing: o.thing,
-        grazes,
+        clash,
     }
 }
 
@@ -942,73 +976,37 @@ struct Route<'a> {
     soft: &'a [Keep],
 }
 
-/// An item a leader keeps [`LEADER_CLEAR`] off, in an edge's frame
-enum Keep {
-    Box(Bx),
-    /// A round part: its centre and drawn radius
-    Round(P, f64),
-}
-
-impl Keep {
-    /// Whether segment `a`-`b` comes nearer than `clear`
-    fn near(&self, a: P, b: P, clear: f64) -> bool {
-        match self {
-            Self::Box(bx) => segment_enters(a, b, bx.grown(clear)),
-            Self::Round(c, r) => segment_distance(a, b, *c) < r + clear,
-        }
-    }
-
-    /// The box it keeps a leader out of
-    fn bx(&self) -> Bx {
-        match self {
-            Self::Box(bx) => bx.grown(LEADER_CLEAR),
-            Self::Round(c, r) => {
-                let d = r + LEADER_CLEAR;
-                Bx::new(c.x - d, c.y - d, c.x + d, c.y + d)
-            }
-        }
-    }
-}
-
-/// What a leader keeps off of thing `t`: its drawn circle when round, else its box
-fn keep(panel: &Panel, edge: Edge, t: &Thing) -> Keep {
-    let b = panel.map.bx(t.bounds());
-    match &t.kind {
-        Kind::Part {
-            shape: shape @ (Shape::Led | Shape::Button),
-            ..
-        } => Keep::Round(
-            edge.local(b.centre()),
-            drawn_radius(*shape, b.width().min(b.height()) / 2.0),
-        ),
-        _ => Keep::Box(edge.local_box(b)),
-    }
-}
-
 /// How bad a leader is: captions it runs through, items it runs over, items it passes too close, whether it
 /// is slanted, and its offset or length
 type Score = (usize, usize, usize, bool, f64);
 
 impl Route<'_> {
     /// Captions the path runs through, items it runs over, and items it passes too close
+    /// Captions the path runs through, then the parts and leaders it runs over and passes too near; not a
+    /// part its end lies in, which a leader to a region there must run over
     fn score(&self, path: &[P]) -> (usize, usize, usize) {
         let hard = self
             .hard
             .iter()
             .filter(|b| path.windows(2).any(|s| segment_enters(s[0], s[1], **b)))
             .count();
-        let near = |clear: f64| {
-            self.soft
-                .iter()
-                .filter(|k| path.windows(2).any(|s| k.near(s[0], s[1], clear)))
+        let end = path.last().copied();
+        let soft: Vec<Keep> = self
+            .soft
+            .iter()
+            .copied()
+            .filter(|k| !end.is_some_and(|e| k.holds(e)))
+            .collect();
+        let count = |hit: fn(Keep, P, P) -> bool| {
+            soft.iter()
+                .filter(|k| path.windows(2).any(|s| hit(**k, s[0], s[1])))
                 .count()
         };
-        let over = near(0.0);
-        (hard, over, near(LEADER_CLEAR) - over)
+        (hard, count(Keep::over), count(Keep::near))
     }
 
-    /// The best leader, from the caption to the item, with the items it runs over and passes too close
-    fn best(&self) -> (Vec<P>, (usize, usize)) {
+    /// The best leader, from the caption to the item, with what it runs over and passes too near
+    fn best(&self) -> (Vec<P>, Clash) {
         let item = Bx::around(self.outline.iter().copied()).unwrap_or(self.label);
         let mut found = self.upright(item);
         found.extend(self.slanted(item));
@@ -1094,7 +1092,7 @@ fn candidates(
     span: impl Fn(&Bx) -> (f64, f64),
 ) -> Vec<f64> {
     let mut out = vec![want.clamp(lo, hi), lo, hi];
-    let soft: Vec<Bx> = soft.iter().map(Keep::bx).collect();
+    let soft: Vec<Bx> = soft.iter().map(|k| k.bx()).collect();
     for b in hard.iter().chain(&soft) {
         let (a, z) = span(b);
         out.extend([a - 2.0, z + 2.0]);

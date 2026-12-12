@@ -119,6 +119,21 @@ pub(crate) fn segment_distance(a: P, b: P, p: P) -> f64 {
     P::new(a.x + t * u.x, a.y + t * u.y).distance(p)
 }
 
+/// How far segments `a`-`b` and `c`-`d` come to each other: none when they cross
+pub(crate) fn segments_distance(a: P, b: P, c: P, d: P) -> f64 {
+    if segments_cross(a, b, c, d) {
+        return 0.0;
+    }
+    [
+        segment_distance(c, d, a),
+        segment_distance(c, d, b),
+        segment_distance(a, b, c),
+        segment_distance(a, b, d),
+    ]
+    .into_iter()
+    .fold(f64::INFINITY, f64::min)
+}
+
 /// Whether segment `a`-`b` reaches into the inside of box `bx`
 pub(crate) fn segment_enters(a: P, b: P, bx: Bx) -> bool {
     // Liang-Barsky clipping against the open box
