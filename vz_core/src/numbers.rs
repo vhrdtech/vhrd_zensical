@@ -31,7 +31,7 @@
 
 use crate::casts;
 use crate::figures::{attribute_in, fence_opening};
-use crate::frame::Nav;
+use crate::frame::{Nav, NavError};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -387,6 +387,74 @@ pub fn chapters(nav: &Nav) -> Vec<(usize, &str)> {
         .collect()
 }
 
+/// The docs folder a book names when it names none
+pub const DEFAULT_DOCS_DIR: &str = "docs";
+
+/// The parts of a book's `zensical.toml` that number its items: its docs folder and its nav
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BookPages {
+    /// `project.docs_dir`, [`DEFAULT_DOCS_DIR`] when absent
+    pub docs_dir: String,
+    /// `project.nav`; empty when the book names none
+    pub nav: Nav,
+}
+
+/// Why `zensical.toml` does not give a book's pages
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BookPagesError {
+    /// It is no TOML
+    Toml(toml::de::Error),
+    /// It has no `[project]` table
+    NoProject,
+    /// Its nav cannot be read in click order
+    Nav(NavError),
+}
+
+impl fmt::Display for BookPagesError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Toml(e) => write!(f, "{e}"),
+            Self::NoProject => f.write_str("no [project] table"),
+            Self::Nav(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for BookPagesError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Toml(e) => Some(e),
+            Self::NoProject => None,
+            Self::Nav(e) => Some(e),
+        }
+    }
+}
+
+impl BookPages {
+    /// Reads them from the text of `zensical.toml`
+    ///
+    /// # Errors
+    ///
+    /// It is no TOML, has no `[project]` table, or its nav cannot be read.
+    pub fn parse(text: &str) -> Result<Self, BookPagesError> {
+        let doc: toml::Table = text.parse().map_err(BookPagesError::Toml)?;
+        let project = doc
+            .get("project")
+            .and_then(toml::Value::as_table)
+            .ok_or(BookPagesError::NoProject)?;
+        let docs_dir = project
+            .get("docs_dir")
+            .and_then(toml::Value::as_str)
+            .unwrap_or(DEFAULT_DOCS_DIR)
+            .to_owned();
+        let nav = match project.get("nav").and_then(toml::Value::as_array) {
+            Some(nav) => Nav::from_toml(nav).map_err(BookPagesError::Nav)?,
+            None => Nav::default(),
+        };
+        Ok(Self { docs_dir, nav })
+    }
+}
+
 /// A numbered item of the book
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Numbered {
@@ -714,6 +782,30 @@ mod tests {
             chapters(&nav),
             [(1, "index.md"), (1, "a.md"), (2, "b.md"), (2, "c.md")]
         );
+    }
+
+    #[test]
+    fn book_pages_come_from_the_project_table() {
+        let pages =
+            BookPages::parse("[project]\ndocs_dir = \"pages\"\nnav = [{ \"A\" = [\"a.md\"] }]\n")
+                .unwrap();
+        assert_eq!(pages.docs_dir, "pages");
+        assert_eq!(pages.nav.pages.len(), 1);
+        assert_eq!(
+            BookPages::parse("[project]\n").unwrap(),
+            BookPages {
+                docs_dir: "docs".to_owned(),
+                nav: Nav::default()
+            }
+        );
+        assert_eq!(
+            BookPages::parse("x = 1").unwrap_err().to_string(),
+            "no [project] table"
+        );
+        assert!(matches!(
+            BookPages::parse("[project]\nnav = [\"a.md\"]\n"),
+            Err(BookPagesError::Nav(_))
+        ));
     }
 
     #[test]

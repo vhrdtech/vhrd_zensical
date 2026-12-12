@@ -4,10 +4,12 @@
 //! The package's console script `vz` calls `main`, so `uv run --with vhrd-zensical vz ...` runs the same build of
 //! `vz_cli` as the package's Markdown extensions, at one version. The extensions resolve their references and
 //! build their cards through the module `refs`, show a page's proofreading through `review`, its terminal
-//! recordings through `casts` and its blocks' sources for comments through `comments`, all over `vz_refs`.
+//! recordings through `casts`, its numbered figures and references to them through `numbers` and its blocks'
+//! sources for comments through `comments`, all over `vz_refs`.
 
 mod casts;
 mod comments;
+mod numbers;
 mod refs;
 mod review;
 
@@ -35,5 +37,6 @@ fn vz_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     refs::register(m)?;
     review::register(m)?;
     comments::register(m)?;
+    numbers::register(m)?;
     casts::register(m)
 }
