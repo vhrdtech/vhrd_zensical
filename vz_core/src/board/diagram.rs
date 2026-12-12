@@ -7,6 +7,7 @@
 //! format = 1
 //! board = "b153.board.toml"           # the snapshot, from this file's folder
 //! sides = ["front", "back"]           # the sides drawn; default both
+//! turn = 90                           # degrees the board is turned counter-clockwise, 0, 90, 180 or 270; default 0
 //!
 //! [elements]                          # a footprint by its reference, or a region by its label
 //! J401 = { label = "USB-C receptacle", note = "to your computer" }
@@ -35,7 +36,7 @@
 //! layout's snapshot.
 
 use super::snapshot::Snapshot;
-use super::{Layer, SETS, SNAPSHOT_SUFFIX, Side, is_line, is_name};
+use super::{Deg, Layer, SETS, SNAPSHOT_SUFFIX, Side, is_line, is_name};
 use crate::FILE_BYTES_MAX;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -57,12 +58,39 @@ pub struct Diagram {
     pub board: String,
     /// The sides drawn when a view names none, in order
     pub sides: Vec<Side>,
+    /// How far the figure turns the board
+    pub turn: Turn,
     /// The named elements by name
     pub elements: BTreeMap<String, Element>,
     /// The groups by name: element names and footprint references
     pub groups: BTreeMap<String, Vec<String>>,
     /// The views by name
     pub views: BTreeMap<String, View>,
+}
+
+/// How far a figure turns the board, counter-clockwise as the reader sees it
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Turn {
+    /// As the board file lies
+    #[default]
+    None,
+    /// A quarter turn: the board's top edge goes to the left
+    Quarter,
+    /// A half turn
+    Half,
+    /// Three quarters: the board's top edge goes to the right
+    ThreeQuarters,
+}
+
+impl Turn {
+    /// The turn of an angle: 0, 90, 180 or 270 degrees
+    pub fn of(angle: Deg) -> Option<Self> {
+        [Self::None, Self::Quarter, Self::Half, Self::ThreeQuarters]
+            .into_iter()
+            .zip([0.0, 90.0, 180.0, 270.0])
+            .find(|&(_, at)| angle.0 == at)
+            .map(|(turn, _)| turn)
+    }
 }
 
 /// An element of the board in the book's words
@@ -154,6 +182,8 @@ struct File {
     board: String,
     sides: Option<Vec<Side>>,
     #[serde(default)]
+    turn: Deg,
+    #[serde(default)]
     elements: BTreeMap<String, RawElement>,
     #[serde(default)]
     groups: BTreeMap<String, Vec<String>>,
@@ -241,6 +271,11 @@ pub enum DiagramError {
         /// The group
         group: String,
     },
+    /// A `turn` other than 0, 90, 180 or 270
+    Turn {
+        /// As written
+        found: Deg,
+    },
 }
 
 impl fmt::Display for DiagramError {
@@ -281,6 +316,11 @@ impl fmt::Display for DiagramError {
                 write!(f, "{at}: a side list names front, back or both, each once")
             }
             Self::EmptyGroup { group } => write!(f, "group \"{group}\" has no members"),
+            Self::Turn { found } => write!(
+                f,
+                "turn = {}: the board turns by 0, 90, 180 or 270 degrees",
+                found.0
+            ),
         }
     }
 }
@@ -390,6 +430,7 @@ impl Diagram {
             }
         }
         let sides = side_list(file.sides, "the diagram")?.unwrap_or(vec![Side::Front, Side::Back]);
+        let turn = Turn::of(file.turn).ok_or(DiagramError::Turn { found: file.turn })?;
         let mut elements = BTreeMap::new();
         for (name, raw) in file.elements {
             let element = element(&name, raw)?;
@@ -406,6 +447,7 @@ impl Diagram {
         Ok(Self {
             board: file.board,
             sides,
+            turn,
             elements,
             groups: file.groups,
             views,

@@ -3,7 +3,7 @@
 
 use crate::geom::{Bx, P, arc_points, area};
 use std::collections::BTreeSet;
-use vz_core::board::diagram::{Diagram, Item, Look, Selection};
+use vz_core::board::diagram::{Diagram, Item, Look, Selection, Turn};
 use vz_core::board::snapshot::{Footprint, Loop, Snapshot};
 use vz_core::board::{Layer, Point, Side};
 
@@ -114,6 +114,9 @@ pub(crate) struct Thing {
     pub(crate) look: Look,
     /// Its caption; none when it is dimmed
     pub(crate) caption: Option<Caption>,
+    /// Whether the diagram names it or the view highlights it: a named region's caption goes outside the board
+    /// when it does not fit inside, an unnamed one's is left out
+    pub(crate) named: bool,
     pub(crate) kind: Kind,
 }
 
@@ -276,10 +279,13 @@ pub(crate) fn scenes(
         .sides
         .iter()
         .map(|&side| {
-            // the bottom seen from below: mirrored about the board's middle
-            let mirror = |p: P| match side {
-                Side::Front => p,
-                Side::Back => P::new(board.x0 + board.x1 - p.x, p.y),
+            // the bottom seen from below: mirrored about the board's middle; then turned as the diagram says
+            let mirror = |p: P| {
+                let p = match side {
+                    Side::Front => p,
+                    Side::Back => P::new(board.x0 + board.x1 - p.x, p.y),
+                };
+                turned(p, diagram.turn)
             };
             let mut things = Vec::new();
             for (item, &look) in &selection.items {
@@ -322,6 +328,7 @@ pub(crate) fn scenes(
                 things.push(Thing {
                     look,
                     caption: (look != Look::Dim).then(|| caption(diagram, item)),
+                    named: look == Look::Highlight || diagram.element_of(item).is_some(),
                     kind: mirror_kind(kind, &mirror),
                 });
             }
@@ -339,10 +346,20 @@ pub(crate) fn scenes(
                     .map(|h| (mirror(pt(h.at)), h.diameter.0 / 2.0))
                     .collect(),
                 things,
-                board,
+                board: Bx::around(outline.points().into_iter().map(mirror)).unwrap_or(board),
             }
         })
         .collect()
+}
+
+/// `p` turned counter-clockwise as the reader sees it, y down
+fn turned(p: P, turn: Turn) -> P {
+    match turn {
+        Turn::None => p,
+        Turn::Quarter => P::new(p.y, -p.x),
+        Turn::Half => P::new(-p.x, -p.y),
+        Turn::ThreeQuarters => P::new(-p.y, p.x),
+    }
 }
 
 fn mirror_kind(kind: Kind, f: &impl Fn(P) -> P) -> Kind {

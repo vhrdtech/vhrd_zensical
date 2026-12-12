@@ -1,0 +1,37 @@
+<svg class="vz-svg" viewBox="0 0 521 497" width="521" height="497" role="img" aria-label="A board" xmlns="http://www.w3.org/2000/svg">
+  <title>A board</title>
+  <desc>Top: USB-C, Expansion, Microcontroller, Regulator, Power, Processor, USB hub.</desc>
+  <!-- the front side -->
+  <g>
+    <path d="M121.5 464.5 L121.5 32.5 A23.9 23.9 0 0 1 145.5 8.5 L385.5 8.5 A25.78 25.78 0 0 1 409.5 32.5 L409.5 464.5 A28.28 28.28 0 0 1 385.5 488.5 L145.5 488.5 A25.78 25.78 0 0 1 121.5 464.5Z M144.3 446.5 A19.2 19.2 0 1 0 182.7 446.5 A19.2 19.2 0 1 0 144.3 446.5Z M348.3 50.5 A19.2 19.2 0 1 0 386.7 50.5 A19.2 19.2 0 1 0 348.3 50.5Z" fill-rule="evenodd" class="faint"/>
+    <path d="M121.5 464.5 L121.5 32.5 A23.9 23.9 0 0 1 145.5 8.5 L385.5 8.5 A25.78 25.78 0 0 1 409.5 32.5 L409.5 464.5 A28.28 28.28 0 0 1 385.5 488.5 L145.5 488.5 A25.78 25.78 0 0 1 121.5 464.5Z M144.3 446.5 A19.2 19.2 0 1 0 182.7 446.5 A19.2 19.2 0 1 0 144.3 446.5Z M348.3 50.5 A19.2 19.2 0 1 0 386.7 50.5 A19.2 19.2 0 1 0 348.3 50.5Z" fill-rule="evenodd" class="thin"/>
+    <path d="M289.5 476.5 L289.5 320.5 L397.5 320.5 L397.5 476.5Z" class="thin dash"/>
+    <path d="M145.5 332.5 L145.5 164.5 L277.5 164.5 L277.5 332.5Z" class="tint-green"/>
+    <path d="M295.5 308.5 L295.5 188.5 L403.5 188.5 L403.5 308.5Z" class="tint-purple"/>
+    <rect x="323.5" y="194.5" width="87" height="108" rx="43.5" class="hollow"/>
+    <rect x="155.5" y="46.5" width="15" height="91" rx="2" class="hollow"/>
+    <circle cx="163" cy="130" r="3.5" class="ink"/>
+    <circle cx="163" cy="114" r="3.5" class="ink"/>
+    <circle cx="163" cy="99" r="3.5" class="ink"/>
+    <circle cx="163" cy="84" r="3.5" class="ink"/>
+    <circle cx="163" cy="69" r="3.5" class="ink"/>
+    <circle cx="163" cy="53" r="3.5" class="ink"/>
+    <rect x="199.5" y="218.5" width="60" height="60" rx="2" class="hollow"/>
+    <rect x="327.5" y="374.5" width="19" height="36" rx="2" class="hollow"/>
+    <text x="343.22" y="423.7" text-anchor="middle" class="small strong">Power</text>
+    <text x="211.84" y="291.7" text-anchor="middle" class="small strong">Processor</text>
+    <path d="M108.5 92.5 L155.5 92.5" class="thin"/>
+    <text x="105.5" y="95.9" text-anchor="end" class="strong">Expansion</text>
+    <path d="M108.5 248.5 L199.5 248.5" class="thin"/>
+    <text x="105.5" y="252.4" text-anchor="end" class="strong">Microcontroller</text>
+    <path d="M423.5 243.5 L410.5 243.5" class="thin"/>
+    <text x="426.5" y="229.13" class="strong">USB-C</text>
+    <text x="426.5" y="245.13" class="small soft">to the computer</text>
+    <path d="M423.5 261.5 L398.5 261.5" class="thin"/>
+    <circle cx="398.5" cy="261.5" r="2" class="thin head"/>
+    <text x="426.5" y="267.83" class="strong">USB hub</text>
+    <path d="M423.5 392.5 L346.5 392.5" class="thin"/>
+    <text x="426.5" y="388.55" class="strong">Regulator</text>
+    <text x="426.5" y="404.55" class="small soft">3.3 V</text>
+  </g>
+</svg>

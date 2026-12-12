@@ -183,6 +183,7 @@ fn every_diagram_error_fixture_fails_with_its_kind() {
         "text",
         "sides",
         "empty-group",
+        "turn",
         "unknown",
         "no-footprint",
         "no-region",
@@ -202,6 +203,7 @@ fn every_diagram_error_fixture_fails_with_its_kind() {
             Err(DiagramError::Text { .. }) => "text",
             Err(DiagramError::Sides { .. }) => "sides",
             Err(DiagramError::EmptyGroup { .. }) => "empty-group",
+            Err(DiagramError::Turn { .. }) => "turn",
             Ok(d) => match d.check(&s).as_slice() {
                 [problem] => resolve_kind(problem),
                 problems => panic!("{}: {problems:?}", path.display()),

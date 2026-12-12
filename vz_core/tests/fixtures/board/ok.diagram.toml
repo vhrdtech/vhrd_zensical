@@ -2,6 +2,7 @@
 format = 1
 board = "ok.board.toml"
 sides = ["front", "back"]
+turn = 90
 
 [elements]
 J1 = { label = "USB-C receptacle", note = "to your computer" }

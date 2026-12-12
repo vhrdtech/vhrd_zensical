@@ -39,6 +39,8 @@ pub struct Figure {
     pub faults: Vec<Fault>,
     /// The selected footprints on no side the view draws, by reference
     pub off_side: BTreeSet<String>,
+    /// The regions the diagram does not name whose captions fit nowhere inside them, left out, by caption
+    pub uncaptioned: BTreeSet<String>,
 }
 
 /// Why a view cannot be drawn
@@ -104,6 +106,11 @@ pub fn render(
         height: laid.height,
         faults: check::check(&laid),
         off_side: scene::off_side(snapshot, selection),
+        uncaptioned: laid
+            .panels
+            .iter()
+            .flat_map(|p| p.uncaptioned.iter().cloned())
+            .collect(),
     })
 }
 

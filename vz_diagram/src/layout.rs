@@ -160,6 +160,8 @@ pub(crate) struct Panel {
     /// Captions inside their regions, by thing
     pub(crate) inner: Vec<(usize, Block)>,
     pub(crate) outer: Vec<Callout>,
+    /// The captions of unnamed regions that fit nowhere inside them, left out
+    pub(crate) uncaptioned: Vec<String>,
     /// Its title, when the figure shows two sides
     pub(crate) title: Option<Block>,
 }
@@ -430,6 +432,7 @@ fn attempt(
             map,
             inner: Vec::new(),
             outer: Vec::new(),
+            uncaptioned: Vec::new(),
             title: None,
         });
     }
@@ -544,7 +547,11 @@ fn place_inner(
             })
         });
         let Some(block) = found else {
-            return Some((p, i));
+            if thing.named {
+                return Some((p, i));
+            }
+            panel.uncaptioned.push(caption.text.clone());
+            continue;
         };
         taken.push(block.bx);
         panel.inner.push((i, block));

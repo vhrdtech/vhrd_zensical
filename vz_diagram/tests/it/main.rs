@@ -2,6 +2,7 @@
 //! writes the goldens anew.
 
 mod boards;
+mod extended;
 
 use boards::{Part, Region, rect, snapshot};
 use std::path::Path;
@@ -262,4 +263,17 @@ fn a_view_of_no_side_is_refused() {
     )
     .unwrap_err();
     assert_eq!(err, RenderError::NoSide);
+}
+
+#[test]
+fn a_turned_board_lies_on_its_side() {
+    let turned = DEMO_DIAGRAM.replacen(
+        "sides = [\"front\", \"back\"]\n",
+        "sides = [\"front\"]\nturn = 90\n",
+        1,
+    );
+    let figure = draw(&demo(), &turned, Some("top")).unwrap();
+    let flat = draw(&demo(), DEMO_DIAGRAM, Some("top")).unwrap();
+    assert!(figure.height > flat.height, "the wide board stands up");
+    golden("demo-turned", &figure);
 }
