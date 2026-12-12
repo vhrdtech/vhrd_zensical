@@ -100,8 +100,8 @@ impl fmt::Display for Outcome {
 /// When each address last answered
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cache {
-    /// Address to the time it answered, in seconds since the Unix epoch
-    answered: BTreeMap<String, u64>,
+    /// Address to the time it answered, since the Unix epoch; the file keeps whole seconds
+    answered: BTreeMap<String, Duration>,
 }
 
 /// Why the cache file cannot be read or written
@@ -186,7 +186,8 @@ impl Cache {
         let mut answered = BTreeMap::new();
         if let Some(map) = value.get("answered").and_then(serde_json::Value::as_object) {
             for (url, at) in map.iter().take(CACHE_ENTRIES_MAX) {
-                answered.insert(url.clone(), at.as_u64().ok_or_else(format)?);
+                let at = at.as_u64().ok_or_else(format)?;
+                answered.insert(url.clone(), Duration::from_secs(at));
             }
         }
         Ok(Self { answered })
@@ -208,7 +209,7 @@ impl Cache {
             .iter()
             .filter(|(_, at)| is_fresh(**at, settings))
             .take(CACHE_ENTRIES_MAX)
-            .map(|(url, at)| (url.clone(), (*at).into()))
+            .map(|(url, at)| (url.clone(), at.as_secs().into()))
             .collect();
         let value = serde_json::json!({ "format": CACHE_FORMAT, "answered": answered });
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -218,9 +219,9 @@ impl Cache {
     }
 }
 
-/// Whether an address that answered `at` seconds after the Unix epoch is not fetched again
-fn is_fresh(at: u64, settings: &Settings) -> bool {
-    settings.now.saturating_sub(Duration::from_secs(at)) < settings.fresh_for
+/// Whether an address that answered at `at` since the Unix epoch is not fetched again
+fn is_fresh(at: Duration, settings: &Settings) -> bool {
+    settings.now.saturating_sub(at) < settings.fresh_for
 }
 
 /// The addresses of one host that one thread tries in turn
@@ -293,7 +294,7 @@ pub fn check(
         if outcome == Outcome::Answered {
             cache
                 .answered
-                .insert(urls[i].clone(), settings.now.as_secs());
+                .insert(urls[i].clone(), Duration::from_secs(settings.now.as_secs()));
         }
         outcomes[i] = Some(outcome);
     }
@@ -382,8 +383,14 @@ mod tests {
         settings.fresh_for = Duration::from_secs(100);
         let cache = Cache {
             answered: BTreeMap::from([
-                ("https://a.example/".to_owned(), 999_950),
-                ("https://old.example/".to_owned(), 999_000),
+                (
+                    "https://a.example/".to_owned(),
+                    Duration::from_secs(999_950),
+                ),
+                (
+                    "https://old.example/".to_owned(),
+                    Duration::from_secs(998_999),
+                ),
             ]),
         };
         cache.write(&path, &settings).unwrap();
@@ -406,7 +413,10 @@ mod tests {
     fn a_fresh_address_is_not_fetched() {
         let settings = Settings::new(Duration::from_secs(1_000));
         let mut cache = Cache {
-            answered: BTreeMap::from([("http://127.0.0.1:9/".to_owned(), 999)]),
+            answered: BTreeMap::from([(
+                "http://127.0.0.1:9/".to_owned(),
+                Duration::from_secs(999),
+            )]),
         };
         let out = check(
             &["http://127.0.0.1:9/".to_owned()],
