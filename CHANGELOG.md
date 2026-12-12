@@ -4,6 +4,12 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Extension `vhrd_zensical.numbers`: labelled figures, tables and recordings numbered per nav section in their captions (REFS-12).
+- `[[fig:NAME]]` shows a numbered item's number linked to it; an unknown label fails build and `vz check` (REFS-12).
+- `/// cast` blocks take `label: cast:NAME`, the recording's id for numbering (REFS-12).
+
 ## [0.8.0] - 2026-12-11
 
 ### Added

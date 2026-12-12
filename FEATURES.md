@@ -14,6 +14,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `REFS-8` refs-in-rust: the extensions' logic is Rust (`vz_refs`, through `vhrd_zensical._vz`): file loading, name resolution and its errors, docs.rs addresses, doc-comment links, text bounding, cards. Python keeps the Python-Markdown and Pygments adapters.
 - ✅ `REFS-9` copied-page-refs: a book's sources file (`vz_core::sources`, `sources` setting) lists repositories it copies pages from; `vz refs` indexes each at its commit; links on a copied page resolve there first, then the book's own.
 - ✅ `REFS-10` term-once: a glossary term has its link and card at its first use under an h1 or h2; later uses there are plain text; a term in a heading never has one.
+- ✅ `REFS-12` numbered-items: a `<figure>` labelled `fig:`, `tbl:` or `cast:` gets a number per top-level nav section (`Figure 2.14`) in its caption; `[[fig:NAME]]` shows it as a link; `vz check` and the build fail an unknown or repeated label.
 
 ## STAMP - build stamp
 
