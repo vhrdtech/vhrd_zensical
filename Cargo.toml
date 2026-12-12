@@ -1,16 +1,28 @@
 [workspace]
 resolver = "3"
-members = ["vz_core", "vz_refs", "vz_stamp", "vz_links", "vz_cli", "vz_py"]
+members = [
+  "vz_core",
+  "vz_refs",
+  "vz_stamp",
+  "vz_links",
+  "vz_board",
+  "vz_cli",
+  "vz_py",
+]
 
 [workspace.package]
 version = "0.9.0"
 authors = ["Roman Isaikin <romix.lab@gmail.com>"]
 edition = "2024"
-rust-version = "1.91"
+rust-version = "1.92"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/vhrdtech/vhrd_zensical"
 
 [workspace.dependencies]
+# vz_board reads the board through better_erc's KiCad reader and board model, on its default branch;
+# Cargo.lock fixes the commit
+erc_kicad = { git = "https://github.com/romixlab/better_erc", default-features = false }
+erc_model = { git = "https://github.com/romixlab/better_erc", default-features = false }
 # vz_refs's workspace loader: `cargo metadata --no-deps`, parsed from cargo's output
 cargo_metadata = { version = "0.23", default-features = false }
 clap = { version = "4", default-features = false, features = [
@@ -33,6 +45,8 @@ pyo3 = { version = "0.30", default-features = false, features = [
   "macros",
   "abi3-py312",
 ] }
+# the board snapshot's hash of its board file; the version erc_model takes already
+sha2 = { version = "0.10", default-features = false }
 # the cards' ids: the first hex digits of the SHA-1 of what a card shows (no dependencies)
 sha1_smol = { version = "1", default-features = false }
 # the book formats of vz_core: TOML files and the code index's JSON types
@@ -68,6 +82,7 @@ vc_complete = { git = "https://github.com/vhrdtech/vhrd_cli", default-features =
 vc_ui = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
 
 # workspace crates:
+vz_board = { path = "vz_board" }
 vz_cli = { path = "vz_cli" }
 vz_core = { path = "vz_core" }
 vz_links = { path = "vz_links" }

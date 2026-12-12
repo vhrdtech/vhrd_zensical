@@ -7,8 +7,13 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Added
 
 - Board diagram formats in `vz_core::board`: snapshot, diagram file, `/// board` page block with a `fig:` label, view selection (BOARD-1).
+- `vz board pull` writes a board snapshot from a KiCad 8, 9 or 10 board; `--check` compares its hash (BOARD-2).
 - `Snapshot::to_toml` writes a board snapshot in one canonical layout; snapshot lengths count from the board's place origin (BOARD-1).
 - `vz_core::svg_geometry` reads the box of each shape and text of an SVG; what it cannot measure is listed (FRAME-5).
+
+### Changed
+
+- Building the kit needs Rust 1.92 (was 1.91), as better_erc's board reader does (BOARD-2).
 
 ## [0.9.0] - 2026-12-12
 

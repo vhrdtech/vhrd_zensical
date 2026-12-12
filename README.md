@@ -441,6 +441,23 @@ points = [[5.0, 5.0], [15.0, 5.0], [15.0, 12.0], [5.0, 12.0]]
 - A pad's shape is `circle`, `rect`, `oval`, `roundrect`, or `custom`. A through-hole pad has a `drill`, the smaller diameter of its hole.
 - The Rooms layers (`Rooms.F` and `Rooms.B`) mark the area of each schematic sheet. The Blocks layers (`Blocks.F` and `Blocks.B`) mark each functional block. A label is a text placed inside the polygon.
 
+### Pulling the snapshot
+
+```console
+$ vz board pull ../hw/b153b/b153b_portwright.kicad_pcb --to docs/figures/b153.board.toml
+$ vz board pull --check --to docs/figures/b153.board.toml
+```
+
+`vz board pull` reads a KiCad 8, 9, or 10 board and writes its snapshot. The snapshot names the board by its path from the snapshot's folder.
+
+- The outline and cutouts are the shapes of `Edge.Cuts`, including those of footprints, joined end to end into closed loops. The loop with the largest box is the outline. An edge whose end meets no other fails the pull, and the message names the point.
+- A connector is a footprint from a library whose nickname contains `Connector`, or whose reference letters are `J` or `P`. Only connectors keep their pads.
+- A hole is a drilled pad of a footprint whose name contains `MountingHole`, or an unplated pad of a footprint that is not a connector.
+- A region is a polygon or rectangle on a layer named `Rooms.F`, `Rooms.B`, `Blocks.F`, or `Blocks.B`. Its label is the one text on the same layer inside it; a text inside nested polygons labels the smallest. A label on several lines becomes one line.
+- The pull prints a `note` for each thing it leaves out: a footprint without a reference (`REF**`) or with a reference taken twice, a polygon with no label or with several, a label inside no polygon, and a shape on a region layer that is not a polygon.
+
+`--check` writes nothing. It compares the snapshot's hash with the board that the snapshot names, or with the board given. It fails when the board changed. A board that is not there, as on a machine without the board's repository, is reported and does not fail the check.
+
 ### The diagram file
 
 The diagram file says how the book draws the board. It names the elements the text talks about, in the book's own words, and declares the views that pages show. Its `board` is the snapshot's path from the diagram file's folder.

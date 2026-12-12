@@ -28,5 +28,6 @@ vz_core = { layer = "core" }
 vz_refs = { layer = "model" }
 vz_stamp = { layer = "model" }
 vz_links = { layer = "model" }
+vz_board = { layer = "model" }
 vz_cli = { layer = "app" }
 vz_py = { layer = "app" }

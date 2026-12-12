@@ -5,6 +5,7 @@
 //! in its own module (the registry); [`command`], help and dispatch are built from those registrations.
 
 mod assets;
+mod board;
 mod book;
 mod build;
 mod check;
