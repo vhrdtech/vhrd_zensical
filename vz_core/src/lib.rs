@@ -7,6 +7,7 @@
 //! - [`frame`]: `book_checks.toml`, the book's reading ramp and waived fences, and the check of a nav against it.
 //! - [`figures`]: the SVGs a page shows, and what keeps one from following the page's scheme.
 //! - [`casts`]: the terminal recordings a page shows, with their transcripts, and a recording's header.
+//! - [`ansi`]: the terminal escapes in a tool's output: the colours and styles a page shows, and what it cannot.
 //! - [`comments`]: `extra.vz_comments`, where a reader's comment on a selection goes, and the comments extension's id.
 //! - [`code_index`]: the code index's JSON types and their layout version [`code_index::FORMAT`].
 //! - [`sources`]: the sources file, the other repositories a book copies pages from, which `vz refs` indexes.
@@ -17,6 +18,7 @@
 //! runtime.
 
 pub mod abbreviations;
+pub mod ansi;
 pub mod casts;
 pub mod code_index;
 pub mod comments;

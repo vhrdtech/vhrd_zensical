@@ -70,10 +70,10 @@ fn figure(
     let transcript = |fault| problem(Role::Transcript, &cast.transcript, fault);
     let text = crate::read::text(&root.join(&cast.transcript), vz_core::FILE_BYTES_MAX as u64)
         .map_err(|e| transcript(fault_of(&e)))?;
-    let text = text.trim_end();
-    if text.trim().is_empty() {
-        return Err(transcript(FileFault::Empty));
+    if let Some(fault) = casts::transcript_fault(&text) {
+        return Err(transcript(fault));
     }
+    let text = text.trim_end();
     let src = crate::url::relative(base, served);
     let fence = "`".repeat(longest_backtick_run(text).max(2) + 1);
     let mut out = vec![
@@ -222,6 +222,11 @@ mod tests {
         };
         std::fs::write(dir.join("docs/casts/blank.txt"), " \n").unwrap();
         std::fs::write(dir.join("docs/casts/text.cast"), "hello\n").unwrap();
+        std::fs::write(
+            dir.join("docs/casts/progress.txt"),
+            "$ pw flash\n\x1b[1A\x1b[32mdone\x1b[0m\n",
+        )
+        .unwrap();
         let cases = [
             (
                 page("docs/casts/gone.cast", "docs/casts/w.txt"),
@@ -242,6 +247,10 @@ mod tests {
             (
                 page("docs/casts/text.cast", "docs/casts/w.txt"),
                 "a.md: line 2: the recording `docs/casts/text.cast`: its first line is no JSON object: expected value at line 1 column 1",
+            ),
+            (
+                page("docs/casts/w.cast", "docs/casts/progress.txt"),
+                "a.md: line 2: the transcript `docs/casts/progress.txt`: line 2, column 1: `ESC[1A`: no colour or style: a page shows only SGR sequences (`ESC[...m`)",
             ),
             (
                 "/// cast\n".to_owned(),

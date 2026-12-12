@@ -7,6 +7,16 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Added
 
 - Each command of a multi-command `console` block or transcript has a copy button; list `vz-copy.css` and `.js` (THEME-7).
+- A transcript's ANSI colours show in its `console` block, in the player's light and dark palette (CAST-2).
+- The build and `vz check` fail a transcript with an escape a page cannot show (CAST-2).
+
+### Changed
+
+- `vz-casts.css` names its terminal palette `--vz-ansi-N` (was `--vz-cast-N`) (CAST-2).
+
+### Fixed
+
+- A playing recording takes the new colours when the reader switches between light and dark (CAST-2).
 
 ## [0.8.0] - 2026-12-11
 

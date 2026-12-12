@@ -44,3 +44,8 @@ def test_a_line_after_a_backslash_continues_the_command():
 
 def test_pygments_finds_it_by_its_alias():
     assert isinstance(get_lexer_by_name("vz-console"), ConsoleLexer)
+
+
+def test_an_output_line_keeps_its_escapes_whole():
+    tokens = marked("$ pw power watch\n\x1b[1m3V3\x1b[0m  \x1b[32m3.31 V\x1b[m\n")
+    assert tokens[-1] == (Generic.Output, "\x1b[1m3V3\x1b[0m  \x1b[32m3.31 V\x1b[m\n")

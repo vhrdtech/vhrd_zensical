@@ -289,3 +289,39 @@ fn check_external_needs_links() {
         .expect("vz runs");
     assert_eq!(out.status.code(), Some(2));
 }
+
+#[test]
+fn check_passes_a_coloured_transcript_and_fails_one_it_cannot_show() {
+    let cast = "/// cast | A run\n    recording: docs/w.cast\n    transcript: docs/w.txt\n///\n";
+    let dir = frame_book(
+        "ansi",
+        r#"[{ "Basic" = ["a.md"] }, { "Advanced" = ["b.md"] }]"#,
+        "",
+        &[("a.md", "basic", cast), ("b.md", "advanced", "")],
+    );
+    std::fs::write(
+        dir.join("docs/w.cast"),
+        "{\"version\": 2, \"width\": 80, \"height\": 24}\n[0.5, \"o\", \"\\u001b[32mok\\u001b[0m\"]\n",
+    )
+    .expect("the scratch book is writable");
+    std::fs::write(
+        dir.join("docs/w.txt"),
+        "$ pw power watch\n\x1b[1m3V3\x1b[0m  \x1b[32m3.31 V\x1b[0m\n",
+    )
+    .expect("the scratch book is writable");
+    let (code, stdout, stderr) = vz_check(&dir);
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+
+    std::fs::write(
+        dir.join("docs/w.txt"),
+        "$ pw flash\n\x1b[38;2;255;0;0mfailed\x1b[0m\n",
+    )
+    .expect("the scratch book is writable");
+    let (code, stdout, stderr) = vz_check(&dir);
+    assert_eq!(code, Some(1), "{stdout}{stderr}");
+    assert_eq!(
+        stdout,
+        "problem a.md: line 7: the transcript `docs/w.txt`: line 2, column 1: `ESC[38;2;255;0;0m`: a 24-bit colour: a page shows the 16 terminal colours in its own code colours\n"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

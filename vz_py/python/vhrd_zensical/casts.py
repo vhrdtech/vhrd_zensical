@@ -13,20 +13,29 @@ It becomes a `figure.vz-cast` holding the transcript as a `console` fence, so it
 asciinema-player in for the transcript once the figure comes into view, on a wide screen, without reduced motion.
 The recording lies under the docs folder, which the site serves.
 
+The transcript's output may carry the tool's colours as SGR escapes: the page shows them as styled spans, in the
+page's code colours for the light and the dark scheme (`vz-casts.css`), as the player shows the recording's. The
+spans are written for every code block of the page, so a transcript a snippet includes in a `console` fence shows
+its colours too.
+
 The `md_in_html` extension must be on: the figure is HTML with Markdown inside. A block that does not read, or a
-recording or transcript that is missing or unfit, fails the build; `vz check` names the same problems. The blocks
-are parsed and written by `vz_core::casts` and `vz_refs::casts`, through `vhrd_zensical._vz`.
+recording or transcript that is missing or unfit (a transcript with an escape the page cannot show among them),
+fails the build; `vz check` names the same problems. The blocks are parsed and written by `vz_core::casts` and
+`vz_refs::casts`, the escapes by `vz_core::ansi` and `vz_refs::ansi`, through `vhrd_zensical._vz`.
 """
 
 from __future__ import annotations
 
 from markdown import Extension
+from markdown.postprocessors import Postprocessor
 from markdown.preprocessors import Preprocessor
 
 from vhrd_zensical import _vz, card
 from vhrd_zensical._vz import CastError
 
 __all__ = ["CastError", "makeExtension"]
+
+ESC = "\x1b"
 
 
 class Figures(Preprocessor):
@@ -44,11 +53,22 @@ class Figures(Preprocessor):
         return out
 
 
+class Colours(Postprocessor):
+    """Writes the terminal escapes in the page's code blocks as styled spans"""
+
+    def run(self, text: str) -> str:
+        if ESC not in text:
+            return text
+        return _vz.render_ansi(text, card.page(self.md) or "")
+
+
 class CastsExtension(Extension):
     def extendMarkdown(self, md):
         md.registerExtension(self)
         # before the fences (superfences and fenced_code at 25), so the transcript's fence is highlighted
         md.preprocessors.register(Figures(md), "vz_casts", 30)
+        # after the stashed code blocks come back (raw_html at 30)
+        md.postprocessors.register(Colours(md), "vz_casts_colours", 15)
 
 
 def makeExtension(**kwargs):

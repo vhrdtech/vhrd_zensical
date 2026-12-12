@@ -26,8 +26,20 @@ fn expand_casts(
         .map_err(|e| CastError::new_err(e.to_string()))
 }
 
-/// Adds the function and its exception to the module
+/// A page's HTML with the terminal escapes in its code blocks written as styled spans; `page` names the page in
+/// the error
+#[pyfunction]
+fn render_ansi(html: String, page: &str) -> PyResult<String> {
+    match vz_refs::ansi::html(&html) {
+        Ok(Some(out)) => Ok(out),
+        Ok(None) => Ok(html),
+        Err(e) => Err(CastError::new_err(format!("{page}: {e}"))),
+    }
+}
+
+/// Adds the functions and their exception to the module
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("CastError", m.py().get_type::<CastError>())?;
-    m.add_function(wrap_pyfunction!(expand_casts, m)?)
+    m.add_function(wrap_pyfunction!(expand_casts, m)?)?;
+    m.add_function(wrap_pyfunction!(render_ansi, m)?)
 }
