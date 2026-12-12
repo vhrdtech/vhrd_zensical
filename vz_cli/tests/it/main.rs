@@ -171,6 +171,25 @@ fn check_fails_a_page_listed_twice() {
 }
 
 #[test]
+fn check_fails_an_unknown_label_and_numbers_without_the_extension() {
+    let referring = ("a.md", "basic", "See [[fig:gone]].\n");
+    let dir = frame_book(
+        "numbers",
+        r#"[{ "Basic" = ["a.md", "c.md"] }, { "Advanced" = ["b.md"] }]"#,
+        "",
+        &[referring, PAGES[1], PAGES[2]],
+    );
+    let (code, stdout, stderr) = vz_check(&dir);
+    assert_eq!(code, Some(1), "{stdout}{stderr}");
+    assert_eq!(
+        stdout,
+        "problem a.md: numbers a figure, table or recording, or refers to one, but \"vhrd_zensical.numbers\" is not in markdown_extensions\n\
+         problem a.md:7: no figure, table or recording of the book is labelled `fig:gone`\n"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn check_without_a_frame_file_is_an_error() {
     let dir = frame_book("no_file", r#"[{ "Basic" = ["a.md"] }]"#, "", &PAGES);
     std::fs::remove_file(dir.join("book_checks.toml")).unwrap();

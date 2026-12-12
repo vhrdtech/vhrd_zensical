@@ -135,6 +135,48 @@ A figure is an SVG a page shows. It follows the page's light or dark scheme and 
   - an inlined SVG without an `aria-label` on its `<svg>`, or a `<title>` and a `<desc>` inside it.
 - A golden test that draws a figure writes the same classes; the kit's check reads its output like any other figure.
 
+### Numbered figures, tables and recordings
+
+A figure, table or recording with a label gets a number, shown at the start of its caption: `Figure 2.14`, the fourteenth figure of the book's second top-level nav section, counted in click order. A reference, the label in double brackets as in `[[fig:call-path]]`, shows the number as a link to the item, wherever it is.
+
+The label is the `<figure>`'s `id`: `fig:` for a figure (a drawing, a chart, a diagram), `tbl:` for a table, `cast:` for a recording, then a name of lowercase letters, digits and `-`, at most 64 bytes. A table or a Mermaid diagram goes in a `<figure markdown="1">` with its caption; a recording takes its label in its `/// cast` block:
+
+```text
+<figure class="vz-figure" id="fig:call-path" markdown="0">
+--8<-- "docs/figures/call_path.svg"
+<figcaption>What the reader should take from it.</figcaption>
+</figure>
+
+<figure id="tbl:sizes" markdown="1">
+<figcaption markdown="span">Bytes per format</figcaption>
+
+| format | bytes |
+|---|---|
+| a | 12 |
+
+</figure>
+
+/// cast | `pw power watch`
+    recording: docs/casts/power-watch.cast
+    transcript: docs/casts/power-watch.txt
+    label: cast:power-watch
+///
+
+The call goes as [[fig:call-path]] shows; [[tbl:sizes]] counts the bytes.
+```
+
+The book turns on the extension; `md_in_html` lets a figure hold Markdown:
+
+```toml
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions."vhrd_zensical.numbers"]
+```
+
+- A label names one item in the book. It must be written on the page itself, not in a file the page includes, and the page must be in the nav.
+- A labelled figure needs a `<figcaption>`, which holds its number; a recording with a label always has one.
+- `vz check` and the build fail on a malformed label, a label used twice, a labelled figure without a caption or on a page outside the nav, and a reference to a label no item carries. `vz check` also fails a page that uses labels or references while the extension is off.
+- The number is `<span class="vz-number">`, bold in `vz-figures.css`; a reference is `<a class="vz-number-ref">`.
+
 ## Search highlight
 
 Zensical's `search.highlight` marks a result's words on the page it opens and leaves `?h=` in the URL, with no way to clear either. The kit adds one: Esc, or a small "clear highlight" button at the top of the page, removes the marks and drops `?h=` in one step, so a reload or a copied link is clean. The button shows only when the page has marks. `vz prep` and `vz assets` write the files; the book adds two lines:

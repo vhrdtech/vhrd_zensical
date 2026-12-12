@@ -2,7 +2,9 @@
 //!
 //! Each block becomes a `figure.vz-cast` whose `data-vz-cast` is the recording's URL relative to the page, holding
 //! the transcript as a `console` fence in `div.vz-cast-transcript` and the caption as a `figcaption`. The figure
-//! is HTML with `markdown="1"` (the `md_in_html` extension), so the fence takes the page's own highlighting.
+//! is HTML with `markdown="1"` (the `md_in_html` extension), so the fence takes the page's own highlighting. A
+//! labelled block's figure has its label as `id` and always a `figcaption`, where the numbers extension puts its
+//! number.
 //! `vz-casts.js` swaps the player in for the transcript in the browser.
 
 use std::path::Path;
@@ -75,10 +77,14 @@ fn figure(
     }
     let text = text.trim_end();
     let src = crate::url::relative(base, served);
+    let id = cast
+        .label
+        .as_ref()
+        .map_or_else(String::new, |label| format!(" id=\"{label}\""));
     let fence = "`".repeat(longest_backtick_run(text).max(2) + 1);
     let mut out = vec![
         format!(
-            "<figure class=\"vz-figure vz-cast\" data-vz-cast=\"{}\" data-vz-cast-size=\"{}x{}\" markdown=\"1\">",
+            "<figure class=\"vz-figure vz-cast\"{id} data-vz-cast=\"{}\" data-vz-cast-size=\"{}x{}\" markdown=\"1\">",
             attribute(&src),
             header.width,
             header.height
@@ -89,7 +95,7 @@ fn figure(
     ];
     out.extend(text.lines().map(str::to_owned));
     out.extend([fence, String::new(), "</div>".to_owned()]);
-    if !cast.caption.is_empty() {
+    if !cast.caption.is_empty() || cast.label.is_some() {
         out.push(format!(
             "<figcaption markdown=\"span\">{}</figcaption>",
             cast.caption
@@ -171,6 +177,22 @@ mod tests {
                 "",
                 "After.",
             ]
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_labelled_block_has_its_label_as_id_and_always_a_caption() {
+        let dir = book("label");
+        let page = "/// cast\n    recording: docs/casts/w.cast\n    transcript: docs/casts/w.txt\n    label: cast:watch\n///";
+        let out = expand(lines(page), &dir, "docs", "index.md", None).unwrap();
+        assert!(
+            out[0]
+                .starts_with("<figure class=\"vz-figure vz-cast\" id=\"cast:watch\" data-vz-cast=")
+        );
+        assert_eq!(
+            out[out.len() - 2],
+            "<figcaption markdown=\"span\"></figcaption>"
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }

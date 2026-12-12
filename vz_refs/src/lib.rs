@@ -10,6 +10,8 @@
 //! - [`abbreviations`]: the abbreviations file as `abbr` definitions on every page.
 //! - [`casts`]: a page's terminal recording blocks written as figures, the transcript as a `console` fence.
 //! - [`ansi`]: terminal escapes in a page's HTML written as styled spans, a transcript's colours.
+//! - [`numbers`]: the book's numbered figures, tables and recordings: numbers in their captions, references
+//!   resolved.
 //! - [`review`]: a page's proofreading badge and its sections' review marks, from the review file.
 //! - [`comments`]: each block's source file and line, and the settings a page's comment and suggestion buttons read.
 //! - [`cards`]: what every card shares: its id, frame and parts, and the [`cards::Render`] the caller brings.
@@ -32,6 +34,7 @@ pub mod comments;
 pub mod glossary;
 pub mod links;
 pub mod md_blocks;
+pub mod numbers;
 pub mod page;
 pub mod read;
 pub mod review;

@@ -8,8 +8,11 @@
 //! /// cast | pw power watch: the rails, once a second
 //!     recording: docs/casts/power-watch.cast
 //!     transcript: docs/casts/power-watch.txt
+//!     label: cast:power-watch
 //! ///
 //! ```
+//!
+//! The optional `label` numbers the recording and lets pages refer to it (see [`crate::numbers`]).
 //!
 //! The transcript is shown as a `console` fence, its output's colours ([`crate::ansi`]) in the page's code colours; the recording is served beside the pages, so it lies under the
 //! docs folder. [`find`] reads a page's blocks, [`header`] a recording's first line, [`served`] the path the site
@@ -17,6 +20,7 @@
 //! fence's text. Types and parsers only; the caller reads the files.
 
 use crate::frame::Files;
+use crate::numbers::{self, Kind, Label};
 use std::collections::BTreeSet;
 use std::fmt;
 
@@ -50,6 +54,8 @@ pub struct Cast {
     pub recording: String,
     /// The transcript, from the project root
     pub transcript: String,
+    /// Its label, when it has one: `cast:NAME`
+    pub label: Option<Label>,
 }
 
 /// Why a page's block does not read
@@ -65,7 +71,7 @@ pub enum CastError {
         /// The line
         line: usize,
     },
-    /// A key other than `recording` and `transcript`
+    /// A key other than `recording`, `transcript` and `label`
     UnknownKey {
         /// The line
         line: usize,
@@ -93,6 +99,13 @@ pub enum CastError {
         /// The path as written
         path: String,
     },
+    /// A label that is no `cast:NAME`
+    BadLabel {
+        /// The line
+        line: usize,
+        /// The label as written
+        label: String,
+    },
 }
 
 impl CastError {
@@ -104,7 +117,8 @@ impl CastError {
             | Self::UnknownKey { line, .. }
             | Self::Twice { line, .. }
             | Self::Missing { line, .. }
-            | Self::BadPath { line, .. } => *line,
+            | Self::BadPath { line, .. }
+            | Self::BadLabel { line, .. } => *line,
         }
     }
 }
@@ -117,11 +131,11 @@ impl fmt::Display for CastError {
             }
             Self::NotAnOption { line } => write!(
                 f,
-                "line {line}: a `{OPENER}` block holds only `    recording: PATH` and `    transcript: PATH`"
+                "line {line}: a `{OPENER}` block holds only `    key: value` lines"
             ),
             Self::UnknownKey { line, key } => write!(
                 f,
-                "line {line}: unknown key `{key}`; a `{OPENER}` block takes `recording` and `transcript`"
+                "line {line}: unknown key `{key}`; a `{OPENER}` block takes `recording`, `transcript` and `label`"
             ),
             Self::Twice { line, key } => write!(f, "line {line}: `{key}` given twice"),
             Self::Missing { line, key } => {
@@ -130,6 +144,12 @@ impl fmt::Display for CastError {
             Self::BadPath { line, path } => write!(
                 f,
                 "line {line}: `{path}` is no path from the project root (empty, absolute or with `..`)"
+            ),
+            Self::BadLabel { line, label } => write!(
+                f,
+                "line {line}: `{label}` is no recording label: `{}:NAME`, NAME {}",
+                Kind::Recording.prefix(),
+                numbers::NAME_RULE
             ),
         }
     }
@@ -174,6 +194,7 @@ fn block<'a>(
 ) -> Result<Cast, CastError> {
     let mut recording = None;
     let mut transcript = None;
+    let mut label = None;
     for (index, line) in lines {
         let number = index + 1;
         if line.trim_end() == CLOSER {
@@ -184,12 +205,31 @@ fn block<'a>(
                 caption: caption.to_owned(),
                 recording: recording.ok_or_else(|| missing("recording"))?,
                 transcript: transcript.ok_or_else(|| missing("transcript"))?,
+                label,
             });
         }
         if line.trim().is_empty() {
             continue;
         }
         let (key, value) = option(line).ok_or(CastError::NotAnOption { line: number })?;
+        if key == "label" {
+            if label.is_some() {
+                return Err(CastError::Twice {
+                    line: number,
+                    key: "label",
+                });
+            }
+            match Label::parse(value) {
+                Ok(Some(parsed)) if parsed.kind() == Kind::Recording => label = Some(parsed),
+                _ => {
+                    return Err(CastError::BadLabel {
+                        line: number,
+                        label: value.to_owned(),
+                    });
+                }
+            }
+            continue;
+        }
         let (slot, key) = match key {
             "recording" => (&mut recording, "recording"),
             "transcript" => (&mut transcript, "transcript"),
@@ -490,7 +530,7 @@ pub fn check_page(
 mod tests {
     use super::*;
 
-    const PAGE: &str = "# Power\n\n/// cast | pw power watch: the rails\n    recording: docs/casts/w.cast\n    transcript: docs/casts/w.txt\n///\n\n```text\n/// cast\n```\n\n/// cast\n    transcript: t.txt\n\n    recording: r.cast\n///\n";
+    const PAGE: &str = "# Power\n\n/// cast | pw power watch: the rails\n    recording: docs/casts/w.cast\n    transcript: docs/casts/w.txt\n    label: cast:watch\n///\n\n```text\n/// cast\n```\n\n/// cast\n    transcript: t.txt\n\n    recording: r.cast\n///\n";
 
     #[test]
     fn finds_each_block_outside_fences() {
@@ -500,17 +540,19 @@ mod tests {
             [
                 Cast {
                     line: 3,
-                    end: 6,
+                    end: 7,
                     caption: "pw power watch: the rails".to_owned(),
                     recording: "docs/casts/w.cast".to_owned(),
                     transcript: "docs/casts/w.txt".to_owned(),
+                    label: Some(Label::parse("cast:watch").unwrap().unwrap()),
                 },
                 Cast {
-                    line: 12,
-                    end: 16,
+                    line: 13,
+                    end: 17,
                     caption: String::new(),
                     recording: "r.cast".to_owned(),
                     transcript: "t.txt".to_owned(),
+                    label: None,
                 },
             ]
         );
@@ -531,11 +573,23 @@ mod tests {
             ),
             (
                 "/// cast\nrecording: a\n///\n",
-                "line 2: a `/// cast` block holds only `    recording: PATH` and `    transcript: PATH`",
+                "line 2: a `/// cast` block holds only `    key: value` lines",
             ),
             (
                 "/// cast\n    loop: no\n///\n",
-                "line 2: unknown key `loop`; a `/// cast` block takes `recording` and `transcript`",
+                "line 2: unknown key `loop`; a `/// cast` block takes `recording`, `transcript` and `label`",
+            ),
+            (
+                "/// cast\n    label: fig:watch\n///\n",
+                "line 2: `fig:watch` is no recording label: `cast:NAME`, NAME lowercase letters, digits and `-`, at most 64 bytes",
+            ),
+            (
+                "/// cast\n    label: cast:Watch\n///\n",
+                "line 2: `cast:Watch` is no recording label: `cast:NAME`, NAME lowercase letters, digits and `-`, at most 64 bytes",
+            ),
+            (
+                "/// cast\n    label: cast:a\n    label: cast:b\n///\n",
+                "line 3: `label` given twice",
             ),
             (
                 "/// cast\n    recording: a\n    recording: b\n///\n",

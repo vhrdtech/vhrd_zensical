@@ -34,13 +34,16 @@
 //! - a terminal recording block (see [`crate::casts`]) that does not read, or whose recording or transcript is
 //!   missing, unreadable or empty, whose recording lies outside the docs folder or has no asciicast v2 header, or
 //!   whose transcript has an escape the page cannot show (see [`crate::ansi`]).
-//!   Both files count as included, so a recording under [`GENERATED_DIR`] is not stale output.
+//!   Both files count as included, so a recording under [`GENERATED_DIR`] is not stale output;
+//! - a labelled figure, table or recording (see [`crate::numbers`]) whose label is malformed, that has no caption,
+//!   or whose label another item carries, and a reference to a label no item carries.
 //!
 //! Types, parsers and the check over texts the caller reads; no I/O.
 
 use crate::FILE_BYTES_MAX;
 use crate::casts::{self, CastProblem};
 use crate::figures::{self, Drawing, Shown};
+use crate::numbers::{self, NumberProblem};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -713,6 +716,8 @@ pub enum Problem {
     Figure(FigureProblem),
     /// A terminal recording block that does not read, or a file it names that is not fit to show
     Cast(CastProblem),
+    /// A numbered item not fit to number, a label two items carry, or a reference to an unknown label
+    Number(NumberProblem),
 }
 
 impl fmt::Display for Problem {
@@ -770,6 +775,7 @@ impl fmt::Display for Problem {
             Self::NotIncluded { file } => write!(f, "{file}: no page in the nav includes it"),
             Self::Figure(problem) => write!(f, "{problem}"),
             Self::Cast(problem) => write!(f, "{problem}"),
+            Self::Number(problem) => write!(f, "{problem}"),
         }
     }
 }
@@ -853,6 +859,11 @@ pub fn check(
     let mut previous: Option<(Level, &str)> = None;
     let mut included = BTreeSet::new();
     let mut shown = Shows::default();
+    let chapters: BTreeMap<&str, usize> = numbers::chapters(nav)
+        .into_iter()
+        .map(|(chapter, page)| (page, chapter))
+        .collect();
+    let mut texts: Vec<(usize, &str, String)> = Vec::new();
     for NavPage { page, part } in &nav.pages {
         if !seen.insert(page.as_str()) {
             problems.push(Problem::Twice { page: page.clone() });
@@ -877,6 +888,9 @@ pub fn check(
         };
         included.extend(includes(&found.text).map(str::to_owned));
         shown.add(page, &found, files.docs());
+        if let Some(&chapter) = chapters.get(page.as_str()) {
+            texts.push((chapter, page, found.text.clone()));
+        }
         problems.extend(
             casts::check_page(page, &found.text, files, &mut included)
                 .into_iter()
@@ -930,6 +944,11 @@ pub fn check(
             .into_iter()
             .map(Problem::Figure),
     );
+    let pages: Vec<(usize, &str, &str)> = texts
+        .iter()
+        .map(|(chapter, page, text)| (*chapter, *page, text.as_str()))
+        .collect();
+    problems.extend(numbers::check(&pages).into_iter().map(Problem::Number));
     problems
 }
 
@@ -1616,6 +1635,30 @@ level = "advanced"
                 "a.md: line 12: the transcript `docs/empty.txt`: empty",
                 "a.md: line 17: the recording `docs/v3.cast`: asciicast version 3; the kit plays version 2",
                 "c.md: line 7: `/// cast` has no closing `///`",
+            ]
+        );
+    }
+
+    #[test]
+    fn numbered_items_and_references_are_checked_across_the_book() {
+        let a = page(
+            "basic",
+            "<figure id=\"fig:a\">\n<figcaption>A</figcaption>\n</figure>\nSee [[fig:b]] and [[fig:gone]].\n",
+        );
+        let c = page(
+            "basic",
+            "<figure id=\"fig:b\"><figcaption>B</figcaption></figure>\n",
+        );
+        let b = page(
+            "advanced",
+            "<figure id=\"fig:a\"><figcaption>again</figcaption></figure>\n",
+        );
+        let mut files = base_files(&[("a.md", a), ("c.md", c), ("b.md", b)], &[]);
+        assert_eq!(
+            run(CHECKS, CAST_NAV, &mut files, &[]),
+            [
+                "b.md:7: label `fig:a` is already on a.md:7; a label names one item in the book",
+                "a.md:10: no figure, table or recording of the book is labelled `fig:gone`",
             ]
         );
     }

@@ -9,6 +9,9 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Each command of a multi-command `console` block or transcript has a copy button; list `vz-copy.css` and `.js` (THEME-7).
 - A transcript's ANSI colours show in its `console` block, in the player's light and dark palette (CAST-2).
 - The build and `vz check` fail a transcript with an escape a page cannot show (CAST-2).
+- Extension `vhrd_zensical.numbers`: labelled figures, tables and recordings numbered per nav section in their captions (REFS-12).
+- `[[fig:NAME]]` shows a numbered item's number linked to it; an unknown label fails build and `vz check` (REFS-12).
+- `/// cast` blocks take `label: cast:NAME`, the recording's id for numbering (REFS-12).
 
 ### Changed
 

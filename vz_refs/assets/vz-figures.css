@@ -45,6 +45,10 @@
   color: var(--md-default-fg-color--light);
   font-size: 0.7rem;
 }
+/* A numbered figure, table or recording: its number at the start of its caption (vhrd_zensical.numbers) */
+.md-typeset figcaption .vz-number {
+  font-weight: 700;
+}
 
 /* The drawing: text in the page's font, 13 px, in the ink colour unless a class says otherwise */
 .vz-svg {
