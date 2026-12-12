@@ -83,7 +83,7 @@ impl Drawn {
             }
             out.parts
                 .extend(panel.scene.things.iter().filter_map(|t| match &t.kind {
-                    Kind::Part { body } | Kind::Connector { body, .. } => Some(panel.map.bx(*body)),
+                    Kind::Part { body, .. } => Some(panel.map.bx(*body)),
                     Kind::Block { .. } | Kind::Room { .. } => None,
                 }));
             for path in std::iter::once(&panel.scene.outline).chain(&panel.scene.cutouts) {

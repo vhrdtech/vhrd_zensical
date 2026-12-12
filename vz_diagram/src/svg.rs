@@ -7,6 +7,7 @@ use crate::text::Block;
 use std::fmt::Write as _;
 use vz_core::board::Mm;
 use vz_core::board::diagram::Look;
+use vz_core::board::diagram::Shape;
 use vz_core::svg_geometry::Anchor;
 
 /// Why writing to a `String` cannot fail
@@ -21,6 +22,21 @@ const DOTS_MAX: usize = 64;
 const DOT_ROOM: f64 = 1.0;
 /// The corner radius of a part's box
 const PART_RX: f64 = 2.0;
+/// The corner radius of a connector's shell: a metal can, nearly square
+const SHELL_RX: f64 = 1.0;
+/// The radius of an LED's dot in pixels at least
+const LED_MIN: f64 = 2.5;
+/// The radius of an LED's dot in pixels at most
+const LED_MAX: f64 = 4.0;
+
+/// The radius a round part is drawn at, from the radius of its body in pixels
+pub(crate) fn drawn_radius(shape: Shape, r: f64) -> f64 {
+    if shape == Shape::Led {
+        r.clamp(LED_MIN, LED_MAX)
+    } else {
+        r
+    }
+}
 /// The radius of the dot a leader into a region ends on
 const LEADER_DOT: f64 = 2.0;
 
@@ -239,23 +255,11 @@ fn thing_svg(out: &mut String, thing: &Thing, map: &Map) {
                 .expect(TO_STRING);
             }
         }
-        Kind::Part { body: b } => part(&mut body, map.bx(*b), PART_RX, accent),
-        Kind::Connector {
+        Kind::Part {
             body: b,
-            slot,
+            shape,
             dots,
-        } => {
-            let b = map.bx(*b);
-            let rx = if *slot {
-                b.width().min(b.height()) / 2.0
-            } else {
-                PART_RX
-            };
-            part(&mut body, b, rx, accent);
-            if !slot {
-                dots_svg(&mut body, dots, map, accent);
-            }
-        }
+        } => part_svg(&mut body, map.bx(*b), *shape, dots, map, accent),
     }
     if thing.look == Look::Dim {
         out.push_str("    <g class=\"dim\">\n");
@@ -275,10 +279,46 @@ fn part(out: &mut String, b: Bx, rx: f64, accent: bool) {
     }
 }
 
-/// A connector's pads as dots, when there are few enough and they keep apart
-fn dots_svg(out: &mut String, dots: &[Dot], map: &Map, accent: bool) {
-    if dots.len() > DOTS_MAX {
-        return;
+/// A part as its shape draws it, `b` its body in pixels
+fn part_svg(out: &mut String, b: Bx, shape: Shape, dots: &[Dot], map: &Map, accent: bool) {
+    let c = b.centre();
+    let r = b.width().min(b.height()) / 2.0;
+    match shape {
+        Shape::Box => part(out, b, PART_RX, accent),
+        Shape::Shell => part(out, b, SHELL_RX, accent),
+        Shape::Pads => {
+            if !dots_svg(out, dots, map, accent) {
+                part(out, b, PART_RX, accent);
+            }
+        }
+        Shape::Led => {
+            let class = if accent { "accent" } else { "ink" };
+            circle(out, c, drawn_radius(shape, r), class);
+        }
+        Shape::Button => {
+            circle(out, c, r, "hollow");
+            if accent {
+                circle(out, c, r, "accent-line");
+            }
+        }
+    }
+}
+
+fn circle(out: &mut String, c: P, r: f64, class: &str) {
+    writeln!(
+        out,
+        "    <circle cx=\"{}\" cy=\"{}\" r=\"{}\" class=\"{class}\"/>",
+        num(c.x),
+        num(c.y),
+        num(r)
+    )
+    .expect(TO_STRING);
+}
+
+/// A connector's pads as dots, when there are few enough and they keep apart; whether it drew them
+fn dots_svg(out: &mut String, dots: &[Dot], map: &Map, accent: bool) -> bool {
+    if dots.is_empty() || dots.len() > DOTS_MAX {
+        return false;
     }
     let placed: Vec<(P, f64)> = dots
         .iter()
@@ -296,7 +336,7 @@ fn dots_svg(out: &mut String, dots: &[Dot], map: &Map, accent: bool) {
             .all(|(b, rb)| a.distance(*b) >= ra + rb + DOT_ROOM)
     });
     if !apart {
-        return;
+        return false;
     }
     let class = if accent { "accent" } else { "ink" };
     for (at, r) in placed {
@@ -309,6 +349,7 @@ fn dots_svg(out: &mut String, dots: &[Dot], map: &Map, accent: bool) {
         )
         .expect(TO_STRING);
     }
+    true
 }
 
 fn block_svg(out: &mut String, block: &Block) {

@@ -1,0 +1,26 @@
+<svg class="vz-svg" viewBox="0 0 680 251" width="680" height="251" role="img" aria-label="A board" xmlns="http://www.w3.org/2000/svg">
+  <title>A board</title>
+  <desc>Top: Green LED, Red LED, Button. Bottom, seen from below: the board.</desc>
+  <!-- the front side -->
+  <g>
+    <path d="M18.5 72.5 L317.5 72.5 C322.97 72.63 327.37 77.03 327.5 82.5 L327.5 231.5 C327.69 234.3 326.74 237.06 324.85 239.14 C322.96 241.21 320.31 242.43 317.5 242.5 L18.5 242.5 C15.69 242.43 13.04 241.21 11.15 239.14 C9.26 237.06 8.31 234.3 8.5 231.5 L8.5 82.5 C8.63 77.03 13.03 72.63 18.5 72.5Z" fill-rule="evenodd" class="faint"/>
+    <path d="M18.5 72.5 L317.5 72.5 C322.97 72.63 327.37 77.03 327.5 82.5 L327.5 231.5 C327.69 234.3 326.74 237.06 324.85 239.14 C322.96 241.21 320.31 242.43 317.5 242.5 L18.5 242.5 C15.69 242.43 13.04 241.21 11.15 239.14 C9.26 237.06 8.31 234.3 8.5 231.5 L8.5 82.5 C8.63 77.03 13.03 72.63 18.5 72.5Z" fill-rule="evenodd" class="thin"/>
+    <circle cx="114.5" cy="125.5" r="4" class="ink"/>
+    <circle cx="114.5" cy="152" r="4" class="ink"/>
+    <circle cx="146.5" cy="130.5" r="18" class="hollow"/>
+    <path d="M77.5 43.5 L77.5 59.5 L112.5 121.5" class="thin"/>
+    <text x="48.58" y="38.2" text-anchor="middle" class="strong">Green LED</text>
+    <path d="M143.5 59.5 L115.5 147.5" class="thin"/>
+    <text x="129.26" y="38.2" text-anchor="middle" class="strong">Red LED</text>
+    <text x="129.26" y="54.2" text-anchor="middle" class="small soft">plug VBUS on</text>
+    <path d="M180.5 43.5 L180.5 59.5 L155.5 112.5" class="thin"/>
+    <text x="197.66" y="38.2" text-anchor="middle" class="strong">Button</text>
+    <text x="168" y="17.5" text-anchor="middle" class="small soft">Top</text>
+  </g>
+  <!-- the back side -->
+  <g>
+    <path d="M661.5 72.5 L362.5 72.5 C357.03 72.63 352.63 77.03 352.5 82.5 L352.5 231.5 C352.31 234.3 353.26 237.06 355.15 239.14 C357.04 241.21 359.69 242.43 362.5 242.5 L661.5 242.5 C664.31 242.43 666.96 241.21 668.85 239.14 C670.74 237.06 671.69 234.3 671.5 231.5 L671.5 82.5 C671.37 77.03 666.97 72.63 661.5 72.5Z" fill-rule="evenodd" class="faint"/>
+    <path d="M661.5 72.5 L362.5 72.5 C357.03 72.63 352.63 77.03 352.5 82.5 L352.5 231.5 C352.31 234.3 353.26 237.06 355.15 239.14 C357.04 241.21 359.69 242.43 362.5 242.5 L661.5 242.5 C664.31 242.43 666.96 241.21 668.85 239.14 C670.74 237.06 671.69 234.3 671.5 231.5 L671.5 82.5 C671.37 77.03 666.97 72.63 661.5 72.5Z" fill-rule="evenodd" class="thin"/>
+    <text x="512" y="17.5" text-anchor="middle" class="small soft">Bottom, seen from below</text>
+  </g>
+</svg>

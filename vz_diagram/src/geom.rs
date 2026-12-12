@@ -108,6 +108,17 @@ pub(crate) fn segments_cross(a: P, b: P, c: P, d: P) -> bool {
     t1 * t2 < 0.0 && t3 * t4 < 0.0
 }
 
+/// How far point `p` lies from segment `a`-`b`
+pub(crate) fn segment_distance(a: P, b: P, p: P) -> f64 {
+    let (u, v) = (b.minus(a), p.minus(a));
+    let len = u.x * u.x + u.y * u.y;
+    if len == 0.0 {
+        return a.distance(p);
+    }
+    let t = ((u.x * v.x + u.y * v.y) / len).clamp(0.0, 1.0);
+    P::new(a.x + t * u.x, a.y + t * u.y).distance(p)
+}
+
 /// Whether segment `a`-`b` reaches into the inside of box `bx`
 pub(crate) fn segment_enters(a: P, b: P, bx: Bx) -> bool {
     // Liang-Barsky clipping against the open box

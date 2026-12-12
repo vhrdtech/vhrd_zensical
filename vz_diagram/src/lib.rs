@@ -2,11 +2,12 @@
 //!
 //! [`render`] takes a board snapshot, its diagram file and a selection made from a view (which items show, which
 //! are dim, which highlighted) and draws a stylized SVG of the kit's figure classes: the board's outline faint and
-//! thin, Blocks-layer regions as tints with their names inside when they fit, connectors as glyphs (pin rows as
-//! dots, USB-C as a rounded slot), named parts as rounded boxes. Every other caption sits outside the board on the
-//! side nearest its item, with a leader of at most one bend; no two leaders cross. Text is measured with the book
-//! font's tables, so the layout is the one the reader sees. Two sides sit side by side, the bottom seen from below.
-//! The same input gives the same SVG on every platform.
+//! thin with its holes, Blocks-layer regions as tints with their names inside when they fit, and each part as a
+//! clean shape at its body's true size and place: a connector's shell, a header's row of pads, an LED as a dot, a
+//! button as a circle, any other part as a rounded box. Every other caption sits outside the board on the side
+//! nearest its item, with one short straight leader that keeps off other parts; no two leaders cross. Text is
+//! measured with the book font's tables, so the layout is the one the reader sees. Two sides sit side by side,
+//! the bottom seen from below. The same input gives the same SVG on every platform.
 
 mod check;
 mod geom;

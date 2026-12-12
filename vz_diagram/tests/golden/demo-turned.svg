@@ -8,8 +8,7 @@
     <path d="M289.5 476.5 L289.5 320.5 L397.5 320.5 L397.5 476.5Z" class="thin dash"/>
     <path d="M145.5 332.5 L145.5 164.5 L277.5 164.5 L277.5 332.5Z" class="tint-green"/>
     <path d="M295.5 308.5 L295.5 188.5 L403.5 188.5 L403.5 308.5Z" class="tint-purple"/>
-    <rect x="323.5" y="194.5" width="87" height="108" rx="43.5" class="hollow"/>
-    <rect x="155.5" y="46.5" width="15" height="91" rx="2" class="hollow"/>
+    <rect x="323.5" y="194.5" width="87" height="108" rx="1" class="hollow"/>
     <circle cx="163" cy="130" r="3.5" class="ink"/>
     <circle cx="163" cy="114" r="3.5" class="ink"/>
     <circle cx="163" cy="99" r="3.5" class="ink"/>

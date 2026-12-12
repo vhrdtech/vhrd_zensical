@@ -299,3 +299,100 @@ fn a_turned_board_lies_on_its_side() {
     assert!(figure.height > flat.height, "the wide board stands up");
     golden("demo-turned", &figure);
 }
+
+/// Two LEDs, one under the other, beside a button: what a leader to the lower one must find its way past
+fn stacked_leds() -> Snapshot {
+    let led = |reference, at| Part {
+        library: "Demo:LED_0603",
+        ..Part::new(reference, "LED", "front", at).body(1.6, 0.8)
+    };
+    let parts = [
+        led("LD1", (10.0, 5.0)),
+        led("LD2", (10.0, 7.5)),
+        Part {
+            library: "Demo:PTS815",
+            ..Part::new("SW1", "PTS815", "front", (13.0, 5.5)).body(3.4, 3.4)
+        },
+    ];
+    let text = snapshot(30.0, 16.0, 1.0, &[], &parts, &[]);
+    Snapshot::parse(&text).expect("the stacked LEDs are a good snapshot")
+}
+
+const STACKED_DIAGRAM: &str = r#"format = 1
+board = "stacked.board.toml"
+
+[elements]
+LD1 = { label = "Green LED" }
+LD2 = { label = "Red LED", note = "plug VBUS on" }
+SW1 = { label = "Button" }
+"#;
+
+/// The numbers of an SVG attribute, `name="..."`, in an element's text
+fn attribute(element: &str, name: &str) -> Option<String> {
+    let start = element.find(&format!(" {name}=\""))? + name.len() + 3;
+    let len = element[start..].find('"')?;
+    Some(element[start..start + len].to_owned())
+}
+
+/// The circles of an SVG, as centre and radius
+fn circles(svg: &str) -> Vec<(f64, f64, f64)> {
+    let number = |e: &str, n: &str| {
+        attribute(e, n)
+            .and_then(|v| v.parse().ok())
+            .expect("a circle has its centre and radius")
+    };
+    svg.lines()
+        .filter(|l| l.trim_start().starts_with("<circle"))
+        .map(|e| (number(e, "cx"), number(e, "cy"), number(e, "r")))
+        .collect()
+}
+
+/// The leaders of an SVG: its paths of straight runs only, as points
+fn leaders(svg: &str) -> Vec<Vec<(f64, f64)>> {
+    svg.lines()
+        .filter(|l| l.trim_start().starts_with("<path") && l.contains("class=\"thin\""))
+        .filter_map(|e| attribute(e, "d"))
+        .filter(|d| !d.contains(['C', 'Z']))
+        .map(|d| {
+            let numbers: Vec<f64> = d
+                .split([' ', 'M', 'L'])
+                .filter(|t| !t.is_empty())
+                .map(|t| t.parse().expect("a leader's points are numbers"))
+                .collect();
+            numbers.chunks(2).map(|c| (c[0], c[1])).collect()
+        })
+        .collect()
+}
+
+/// How far point `p` lies from segment `a`-`b`
+fn segment_distance(a: (f64, f64), b: (f64, f64), p: (f64, f64)) -> f64 {
+    let (ux, uy) = (b.0 - a.0, b.1 - a.1);
+    let len = ux * ux + uy * uy;
+    let t = if len == 0.0 {
+        0.0
+    } else {
+        (((p.0 - a.0) * ux + (p.1 - a.1) * uy) / len).clamp(0.0, 1.0)
+    };
+    (a.0 + t * ux - p.0).hypot(a.1 + t * uy - p.1)
+}
+
+#[test]
+fn a_leader_keeps_off_the_parts_it_passes() {
+    let figure = draw(&stacked_leds(), STACKED_DIAGRAM, None).unwrap();
+    assert!(figure.faults.is_empty(), "{:?}", figure.faults);
+    let circles = circles(&figure.svg);
+    assert_eq!(circles.len(), 3, "two LED dots and a button");
+    let leaders = leaders(&figure.svg);
+    assert_eq!(leaders.len(), 3, "a leader to each part");
+    for leader in &leaders {
+        let end = *leader.last().expect("a leader has an end");
+        let own = |c: &&(f64, f64, f64)| segment_distance(end, end, (c.0, c.1)) <= c.2 + 0.75;
+        for c in circles.iter().filter(|c| !own(c)) {
+            for s in leader.windows(2) {
+                let d = segment_distance(s[0], s[1], (c.0, c.1));
+                assert!(d >= c.2 + 1.0, "{leader:?} runs {d} px from {c:?}");
+            }
+        }
+    }
+    golden("stacked", &figure);
+}

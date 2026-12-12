@@ -1,9 +1,9 @@
 //! What one side of the board shows, in millimetres: the outline, holes and the selected items, each with its look
 //! and caption; the bottom side mirrored, as seen from below
 
-use crate::geom::{Bx, P, arc_points, area};
+use crate::geom::{Bx, P, arc_points, area, cubics};
 use std::collections::BTreeSet;
-use vz_core::board::diagram::{Diagram, Item, Look, Selection, Turn};
+use vz_core::board::diagram::{Diagram, Item, Look, Selection, Shape, Turn};
 use vz_core::board::snapshot::{Footprint, Loop, Snapshot};
 use vz_core::board::{Layer, Point, Side};
 
@@ -91,12 +91,10 @@ pub(crate) enum Kind {
     },
     /// A region of the Rooms layer: dashed outlines
     Room { polygons: Vec<Vec<P>> },
-    /// A part: a rounded box
-    Part { body: Bx },
-    /// A connector: its body, and either a slot or a dot per pad
-    Connector {
+    /// A part: its body's box, how it is drawn and, for its pads, a dot each
+    Part {
         body: Bx,
-        slot: bool,
+        shape: Shape,
         dots: Vec<Dot>,
     },
 }
@@ -128,7 +126,7 @@ impl Thing {
                 Bx::around(polygons.iter().flatten().copied())
                     .unwrap_or(Bx::new(0.0, 0.0, 0.0, 0.0))
             }
-            Kind::Part { body } | Kind::Connector { body, .. } => *body,
+            Kind::Part { body, .. } => *body,
         }
     }
 
@@ -140,7 +138,16 @@ impl Thing {
                 .max_by(|a, b| area(a).total_cmp(&area(b)))
                 .cloned()
                 .unwrap_or_default(),
-            Kind::Part { body } | Kind::Connector { body, .. } => body.corners().to_vec(),
+            Kind::Part { body, shape, .. } => match shape {
+                Shape::Led | Shape::Button => {
+                    let (c, r) = (body.centre(), body.width().min(body.height()) / 2.0);
+                    cubics(c, r, 0.0, std::f64::consts::TAU)
+                        .into_iter()
+                        .flat_map(|[a, _, end]| [a, end])
+                        .collect()
+                }
+                Shape::Box | Shape::Shell | Shape::Pads => body.corners().to_vec(),
+            },
         }
     }
 
@@ -230,27 +237,82 @@ fn body(f: &Footprint) -> Bx {
 }
 
 /// Whether a connector is a USB-C receptacle or plug, drawn as a rounded slot
-fn is_usb_c(f: &Footprint) -> bool {
-    let words = format!("{} {}", f.library, f.value).to_ascii_lowercase();
-    ["usb_c", "usb-c", "usbc", "type-c", "type_c"]
-        .iter()
-        .any(|w| words.contains(w))
+/// The words of a footprint's name, its library's after the colon, upper case: `LED`, `0603`, ...
+fn words(f: &Footprint) -> Vec<String> {
+    let name = f
+        .library
+        .rsplit(':')
+        .next()
+        .expect("a split gives one piece at least");
+    format!("{name} {}", f.value)
+        .to_ascii_uppercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
-fn connector(f: &Footprint) -> Kind {
-    let dots = f
-        .pads
-        .iter()
-        .map(|p| Dot {
-            at: place(f, pt(p.at)),
-            radius: (p.size.width.0.min(p.size.height.0) / 2.0).max(DOT_MIN),
-        })
-        .collect();
-    Kind::Connector {
-        body: body(f),
-        slot: is_usb_c(f),
-        dots,
+/// How a footprint is drawn when its diagram does not say: told from its kind, name and reference
+fn shape_of(f: &Footprint) -> Shape {
+    let words = words(f);
+    let has = |w: &str| words.iter().any(|x| x == w);
+    let starts = |w: &str| words.iter().any(|x| x.starts_with(w));
+    let numbered = |prefix: &str| {
+        f.reference
+            .strip_prefix(prefix)
+            .is_some_and(|n| n.starts_with(|c: char| c.is_ascii_digit()))
+    };
+    if f.connector {
+        if starts("USB") || has("TYPE") && has("C") {
+            Shape::Shell
+        } else if f.pads.is_empty() {
+            Shape::Box
+        } else {
+            Shape::Pads
+        }
+    } else if has("LED") || numbered("LD") || numbered("LED") {
+        Shape::Led
+    } else if [
+        "PTS",
+        "TACTILE",
+        "PUSH",
+        "PUSHBUTTON",
+        "TL3342",
+        "SKQG",
+        "SPST",
+    ]
+    .iter()
+    .any(|w| starts(w))
+    {
+        Shape::Button
+    } else {
+        Shape::Box
     }
+}
+
+/// A footprint as a part drawn as `shape`; an LED's or a button's body is the square of its round mark
+fn part(f: &Footprint, shape: Shape) -> Kind {
+    let body = body(f);
+    let body = match shape {
+        Shape::Led | Shape::Button => {
+            let c = body.centre();
+            let r = (body.width().min(body.height()) / 2.0).max(DOT_MIN);
+            Bx::new(c.x - r, c.y - r, c.x + r, c.y + r)
+        }
+        Shape::Box | Shape::Shell | Shape::Pads => body,
+    };
+    let dots = match shape {
+        Shape::Pads => f
+            .pads
+            .iter()
+            .map(|p| Dot {
+                at: place(f, pt(p.at)),
+                radius: (p.size.width.0.min(p.size.height.0) / 2.0).max(DOT_MIN),
+            })
+            .collect(),
+        Shape::Box | Shape::Shell | Shape::Led | Shape::Button => Vec::new(),
+    };
+    Kind::Part { body, shape, dots }
 }
 
 /// The caption of an item: its element's label and note, else its reference or region label
@@ -292,11 +354,8 @@ pub(crate) fn scenes(
                 let kind = match item {
                     Item::Footprint(reference) => match snapshot.footprint(reference) {
                         Some(f) if f.side == side => {
-                            if f.connector {
-                                connector(f)
-                            } else {
-                                Kind::Part { body: body(f) }
-                            }
+                            let named = diagram.element_of(item).and_then(|(_, e)| e.shape);
+                            part(f, named.unwrap_or_else(|| shape_of(f)))
                         }
                         _ => continue,
                     },
@@ -377,10 +436,9 @@ fn mirror_kind(kind: Kind, f: &impl Fn(P) -> P) -> Kind {
         Kind::Room { polygons } => Kind::Room {
             polygons: polys(polygons),
         },
-        Kind::Part { body } => Kind::Part { body: bx(body) },
-        Kind::Connector { body, slot, dots } => Kind::Connector {
+        Kind::Part { body, shape, dots } => Kind::Part {
             body: bx(body),
-            slot,
+            shape,
             dots: dots
                 .into_iter()
                 .map(|d| Dot {

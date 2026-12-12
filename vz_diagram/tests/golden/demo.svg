@@ -1,6 +1,6 @@
 <svg class="vz-svg" viewBox="0 0 680 276" width="680" height="276" role="img" aria-label="A board" xmlns="http://www.w3.org/2000/svg">
   <title>A board</title>
-  <desc>Top: USB-C, Expansion, Microcontroller, Regulator, Power, Processor, USB hub. Bottom, seen from below: SWD, Debug.</desc>
+  <desc>Top: USB-C, Expansion, Microcontroller, Regulator, Power, Processor, USB hub. Bottom, seen from below: SWD.</desc>
   <!-- the front side -->
   <g>
     <path d="M21.5 56.5 L271.5 56.5 C278.54 57.23 284.25 62.53 285.5 69.5 L285.5 208.5 C284.78 215.91 278.91 221.78 271.5 222.5 L21.5 222.5 C14.09 222.13 8.32 215.92 8.5 208.5 L8.5 69.5 C8.86 62.47 14.47 56.86 21.5 56.5Z M43.58 80.5 C43.58 86.62 38.62 91.58 32.5 91.58 C26.38 91.58 21.42 86.62 21.42 80.5 C21.42 74.38 26.38 69.42 32.5 69.42 C38.62 69.42 43.58 74.38 43.58 80.5Z M271.58 197.5 C271.58 203.62 266.62 208.58 260.5 208.58 C254.38 208.58 249.42 203.62 249.42 197.5 C249.42 191.38 254.38 186.42 260.5 186.42 C266.62 186.42 271.58 191.38 271.58 197.5Z" fill-rule="evenodd" class="faint"/>
@@ -8,8 +8,7 @@
     <path d="M14.5 152.5 L104.5 152.5 L104.5 215.5 L14.5 215.5Z" class="thin dash"/>
     <path d="M98.5 69.5 L195.5 69.5 L195.5 146.5 L98.5 146.5Z" class="tint-green"/>
     <path d="M111.5 156.5 L181.5 156.5 L181.5 218.5 L111.5 218.5Z" class="tint-purple"/>
-    <rect x="115.5" y="173.5" width="62" height="49" rx="24.5" class="hollow"/>
-    <rect x="210.5" y="75.5" width="52" height="9" rx="2" class="hollow"/>
+    <rect x="115.5" y="173.5" width="62" height="49" rx="1" class="hollow"/>
     <circle cx="214" cy="80" r="3.5" class="ink"/>
     <circle cx="223" cy="80" r="3.5" class="ink"/>
     <circle cx="232" cy="80" r="3.5" class="ink"/>
@@ -32,8 +31,8 @@
     <path d="M146.5 235.5 L146.5 222.5" class="thin"/>
     <text x="122.08" y="248.9" text-anchor="middle" class="strong">USB-C</text>
     <text x="122.08" y="264.9" text-anchor="middle" class="small soft">to the computer</text>
-    <path d="M179.5 235.5 L179.5 213.5" class="thin"/>
-    <circle cx="179.5" cy="213.5" r="2" class="thin head"/>
+    <path d="M180.5 235.5 L180.5 213.5" class="thin"/>
+    <circle cx="180.5" cy="213.5" r="2" class="thin head"/>
     <text x="202.31" y="248.9" text-anchor="middle" class="strong">USB hub</text>
     <text x="147" y="17.2" text-anchor="middle" class="small soft">Top</text>
   </g>
@@ -41,13 +40,10 @@
   <g>
     <path d="M572.5 56.5 L322.5 56.5 C315.47 56.86 309.86 62.47 309.5 69.5 L309.5 208.5 C309.32 215.92 315.09 222.13 322.5 222.5 L572.5 222.5 C579.91 221.78 585.78 215.91 586.5 208.5 L586.5 69.5 C585.25 62.53 579.54 57.23 572.5 56.5Z M572.58 80.5 C572.58 86.62 567.62 91.58 561.5 91.58 C555.38 91.58 550.42 86.62 550.42 80.5 C550.42 74.38 555.38 69.42 561.5 69.42 C567.62 69.42 572.58 74.38 572.58 80.5Z M344.58 197.5 C344.58 203.62 339.62 208.58 333.5 208.58 C327.38 208.58 322.42 203.62 322.42 197.5 C322.42 191.38 327.38 186.42 333.5 186.42 C339.62 186.42 344.58 191.38 344.58 197.5Z" fill-rule="evenodd" class="faint"/>
     <path d="M572.5 56.5 L322.5 56.5 C315.47 56.86 309.86 62.47 309.5 69.5 L309.5 208.5 C309.32 215.92 315.09 222.13 322.5 222.5 L572.5 222.5 C579.91 221.78 585.78 215.91 586.5 208.5 L586.5 69.5 C585.25 62.53 579.54 57.23 572.5 56.5Z M572.58 80.5 C572.58 86.62 567.62 91.58 561.5 91.58 C555.38 91.58 550.42 86.62 550.42 80.5 C550.42 74.38 555.38 69.42 561.5 69.42 C567.62 69.42 572.58 74.38 572.58 80.5Z M344.58 197.5 C344.58 203.62 339.62 208.58 333.5 208.58 C327.38 208.58 322.42 203.62 322.42 197.5 C322.42 191.38 327.38 186.42 333.5 186.42 C339.62 186.42 344.58 191.38 344.58 197.5Z" fill-rule="evenodd" class="thin"/>
-    <path d="M572.5 69.5 L475.5 69.5 L475.5 208.5 L572.5 208.5Z" class="tint-blue"/>
-    <rect x="535.5" y="103.5" width="18" height="71" rx="2" class="hollow"/>
     <circle cx="544" cy="165" r="3.5" class="ink"/>
     <circle cx="544" cy="147" r="3.5" class="ink"/>
     <circle cx="544" cy="130" r="3.5" class="ink"/>
     <circle cx="544" cy="112" r="3.5" class="ink"/>
-    <text x="513.76" y="142.7" text-anchor="middle" class="small strong">Debug</text>
     <path d="M599.5 139.5 L553.5 139.5" class="thin"/>
     <text x="602.5" y="135.05" class="strong">SWD</text>
     <text x="602.5" y="151.05" class="small soft">debug probe</text>
