@@ -39,6 +39,12 @@ const LEADER_OFF: f64 = 3.0;
 const DOT_IN: f64 = 5.0;
 /// Room between a side's title and what is under it
 const TITLE_GAP: f64 = 8.0;
+/// Two lines this close, in px, are one line to the book's near-miss rule (`vz_figures`: half its step)
+const NEAR_MISS_AGREE: f64 = 0.25;
+/// Two lines up to this far apart, in px, just miss each other (its largest near miss, and a margin)
+const NEAR_MISS_OFF: f64 = 4.25;
+/// Captions further apart than this, in px, are not compared for a near miss (its window)
+const NEAR_MISS_WINDOW: f64 = 120.0;
 
 /// A side of the board a caption sits beside
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -542,7 +548,7 @@ fn place_inner(
         let found = tries.iter().flatten().find_map(|m| {
             polygons.iter().find_map(|poly| {
                 let all: Vec<Bx> = boxes.iter().chain(&taken).chain(lanes).copied().collect();
-                spot(poly, m, &all, &segments)
+                spot(poly, m, &all, &segments, &taken)
                     .map(|bx| m.set(bx, Anchor::Middle, thing.look == Look::Highlight))
             })
         });
@@ -572,7 +578,8 @@ fn region_polygons(thing: &Thing, map: &Map) -> Vec<Vec<P>> {
     polygons
 }
 
-/// What a caption inside region `own` keeps clear of: the boxes of parts and holes, and the edges of other regions
+/// What a caption inside region `own` keeps clear of: the boxes of parts and holes, the edges of other regions and
+/// the board's outline and cutouts, which a region reaching past the board crosses
 fn obstacles(scene: &SideScene, map: &Map, own: usize) -> (Vec<Bx>, Vec<(P, P)>) {
     let mut boxes = Vec::new();
     let mut segments = Vec::new();
@@ -596,11 +603,16 @@ fn obstacles(scene: &SideScene, map: &Map, own: usize) -> (Vec<Bx>, Vec<(P, P)>)
             .iter()
             .map(|(at, r)| map.bx(Bx::new(at.x - r, at.y - r, at.x + r, at.y + r))),
     );
+    for path in std::iter::once(&scene.outline).chain(&scene.cutouts) {
+        let points: Vec<P> = path.points().into_iter().map(|q| map.p(q)).collect();
+        segments.extend(edges(&points));
+    }
     (boxes, segments)
 }
 
-/// The best box for a caption inside a polygon: clear of its edges and of the obstacles, nearest its middle
-fn spot(poly: &[P], m: &Measured, boxes: &[Bx], segments: &[(P, P)]) -> Option<Bx> {
+/// The best box for a caption inside a polygon: clear of its edges and of the obstacles, nearest its middle, and
+/// either on the row or column of a caption `placed` near it or clear of it by more than a near miss
+fn spot(poly: &[P], m: &Measured, boxes: &[Bx], segments: &[(P, P)], placed: &[Bx]) -> Option<Bx> {
     let bounds = Bx::around(poly.iter().copied())?;
     let centre = bounds.centre();
     let (w, h) = (m.width, m.height);
@@ -609,13 +621,20 @@ fn spot(poly: &[P], m: &Measured, boxes: &[Bx], segments: &[(P, P)]) -> Option<B
         box_inside(room, poly)
             && !boxes.iter().any(|b| b.overlaps(room))
             && !segments.iter().any(|(a, b)| segment_enters(*a, *b, room))
+            && !placed.iter().any(|t| near_miss(bx, *t))
     };
     let steps = |len: f64| ((len / SEARCH_STEP).floor() as usize).min(2_000);
+    // the search grid, and the rows and columns of the captions placed
+    let ys = (0..=steps(bounds.height() - h))
+        .map(|j| bounds.y0 + j as f64 * SEARCH_STEP)
+        .chain(placed.iter().map(|t| t.y0));
+    let xs: Vec<f64> = (0..=steps(bounds.width() - w))
+        .map(|i| bounds.x0 + i as f64 * SEARCH_STEP)
+        .chain(placed.iter().map(|t| t.centre().x - w / 2.0))
+        .collect();
     let mut best: Option<(f64, Bx)> = None;
-    for j in 0..=steps(bounds.height() - h) {
-        for i in 0..=steps(bounds.width() - w) {
-            let x0 = bounds.x0 + i as f64 * SEARCH_STEP;
-            let y0 = bounds.y0 + j as f64 * SEARCH_STEP;
+    for y0 in ys {
+        for &x0 in &xs {
             let bx = Bx::new(x0, y0, x0 + w, y0 + h);
             let d = bx.centre().distance(centre);
             if best.is_none_or(|(bd, _)| d < bd) && fits(bx) {
@@ -624,6 +643,19 @@ fn spot(poly: &[P], m: &Measured, boxes: &[Bx], segments: &[(P, P)]) -> Option<B
         }
     }
     best.map(|(_, bx)| bx)
+}
+
+/// Whether two captions set alike just miss one row or one column: their tops or their middles a little apart,
+/// as the book's near-miss rule sees it, when they are near enough to be compared
+fn near_miss(a: Bx, b: Bx) -> bool {
+    let off = |u: f64, v: f64| {
+        let d = (u - v).abs();
+        d > NEAR_MISS_AGREE && d <= NEAR_MISS_OFF
+    };
+    let gap = |a0: f64, a1: f64, b0: f64, b1: f64| (b0 - a1).max(a0 - b1);
+    let row = gap(a.x0, a.x1, b.x0, b.x1) <= NEAR_MISS_WINDOW && off(a.y0, b.y0);
+    let column = gap(a.y0, a.y1, b.y0, b.y1) <= NEAR_MISS_WINDOW && off(a.centre().x, b.centre().x);
+    row || column
 }
 
 /// Places the captions of one edge, sorted along it, with leaders that never cross; a caption that does not fit is

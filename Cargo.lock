@@ -1051,6 +1051,7 @@ dependencies = [
  "draw_check",
  "libm",
  "vz_core",
+ "vz_figures",
 ]
 
 [[package]]

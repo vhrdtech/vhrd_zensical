@@ -16,3 +16,6 @@ vz_core.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+vz_figures.workspace = true

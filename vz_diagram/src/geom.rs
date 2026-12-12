@@ -202,33 +202,70 @@ pub(crate) fn circle(a: P, m: P, b: P) -> Option<(P, f64)> {
     Some((c, c.distance(a)))
 }
 
-/// How an arc from `a` through `m` to `b` is written in SVG: its large-arc and sweep flags
-pub(crate) fn arc_flags(a: P, m: P, b: P, centre: P) -> (bool, bool) {
-    let sweep = turn(a, m, b) > 0.0;
-    let large = (turn(a, b, m) > 0.0) == (turn(a, b, centre) > 0.0);
-    (large, sweep)
-}
-
-/// Points along an arc from `a` through `m` to `b`, ends included: enough to bound it
-pub(crate) fn arc_points(a: P, m: P, b: P) -> Vec<P> {
-    const STEPS: usize = 16;
-    let Some((c, r)) = circle(a, m, b) else {
-        return vec![a, m, b];
-    };
+/// The circle of an arc from `a` through `m` to `b`: its centre, radius, the angle at `a` and the signed sweep to
+/// `b` the way that passes `m`; none when the three are in line
+fn arc_of(a: P, m: P, b: P) -> Option<(P, f64, f64, f64)> {
+    let (c, r) = circle(a, m, b)?;
     let angle = |p: P| libm::atan2(p.y - c.y, p.x - c.x);
     let (start, mid, end) = (angle(a), angle(m), angle(b));
     let tau = std::f64::consts::TAU;
     let span = |from: f64, to: f64| (to - from).rem_euclid(tau);
-    // the way round that passes the middle
     let sweep = if span(start, mid) <= span(start, end) {
         span(start, end)
     } else {
         span(start, end) - tau
     };
+    Some((c, r, start, sweep))
+}
+
+/// Points along an arc from `a` through `m` to `b`, ends included: enough to bound it
+pub(crate) fn arc_points(a: P, m: P, b: P) -> Vec<P> {
+    const STEPS: usize = 16;
+    let Some((c, r, start, sweep)) = arc_of(a, m, b) else {
+        return vec![a, m, b];
+    };
     (0..=STEPS)
         .map(|i| {
             let t = start + sweep * i as f64 / STEPS as f64;
             P::new(c.x + r * libm::cos(t), c.y + r * libm::sin(t))
+        })
+        .collect()
+}
+
+/// A cubic Bézier piece: two control points and its end
+pub(crate) type Cubic = [P; 3];
+
+/// An arc from `a` through `m` to `b` as cubic pieces of a quarter turn at most, ending at `b` exactly; none when
+/// the three are in line. SVG arcs are not measured by the book's figure checks, curves are.
+pub(crate) fn arc_cubics(a: P, m: P, b: P) -> Option<Vec<Cubic>> {
+    let (c, r, start, sweep) = arc_of(a, m, b)?;
+    let mut out = cubics(c, r, start, sweep);
+    if let Some(last) = out.last_mut() {
+        last[2] = b;
+    }
+    Some(out)
+}
+
+/// The circle or arc of centre `c` and radius `r` from angle `start` by the signed `sweep`, as cubic pieces of a
+/// quarter turn at most
+pub(crate) fn cubics(c: P, r: f64, start: f64, sweep: f64) -> Vec<Cubic> {
+    let quarter = std::f64::consts::FRAC_PI_2;
+    let pieces = libm::ceil(sweep.abs() / quarter - 1e-9).max(1.0);
+    let step = sweep / pieces;
+    // the control arm of a piece of `step` radians, as a share of the radius
+    let arm = 4.0 / 3.0 * libm::tan(step / 4.0) * r;
+    let at = |t: f64| P::new(c.x + r * libm::cos(t), c.y + r * libm::sin(t));
+    let tangent = |t: f64| P::new(-libm::sin(t) * arm, libm::cos(t) * arm);
+    (0..pieces as usize)
+        .map(|i| {
+            let (t0, t1) = (start + step * i as f64, start + step * (i + 1) as f64);
+            let (p0, p1) = (at(t0), at(t1));
+            let (d0, d1) = (tangent(t0), tangent(t1));
+            [
+                P::new(p0.x + d0.x, p0.y + d0.y),
+                P::new(p1.x - d1.x, p1.y - d1.y),
+                p1,
+            ]
         })
         .collect()
 }
@@ -266,20 +303,30 @@ mod tests {
         let bx = Bx::around(pts).unwrap();
         assert!((bx.y0 + 1.0).abs() < 1e-9, "{bx:?}");
         assert!(bx.y1.abs() < 1e-9, "{bx:?}");
-        let (large, sweep) = arc_flags(
+        let quarter = arc_cubics(
             P::new(1.0, 0.0),
             P::new(
                 std::f64::consts::FRAC_1_SQRT_2,
                 -std::f64::consts::FRAC_1_SQRT_2,
             ),
             P::new(0.0, -1.0),
-            P::new(0.0, 0.0),
+        )
+        .unwrap();
+        assert_eq!(quarter.len(), 1, "a quarter circle is one piece");
+        let [c1, c2, end] = quarter[0];
+        assert!(
+            (c1.x - 1.0).abs() < 1e-9 && c1.y < 0.0,
+            "it leaves the right of the circle upwards: {c1:?}"
         );
         assert!(
-            !sweep,
-            "from the right of a circle up to its top is anticlockwise on screen"
+            c2.x > 0.0 && (c2.y + 1.0).abs() < 1e-9,
+            "it meets the top level: {c2:?}"
         );
-        assert!(!large, "a quarter circle is the small arc");
+        assert_eq!(end, P::new(0.0, -1.0));
+        assert_eq!(
+            cubics(P::new(0.0, 0.0), 1.0, 0.0, std::f64::consts::TAU).len(),
+            4
+        );
     }
 
     #[test]

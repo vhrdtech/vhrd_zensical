@@ -147,11 +147,33 @@ fn draw(board: &Snapshot, diagram: &str, view: Option<&str>) -> Result<Figure, R
 }
 
 /// Compares a figure with its golden file, or writes it with `VZ_BLESS=1`; checks what every figure must keep
+/// The findings of the book's figure layout rules (`vz_figures`) on an SVG, and what it could not measure
+fn book_rules(svg: &str) -> Vec<String> {
+    let geometry =
+        vz_core::svg_geometry::read(svg, &BookFont::new(None)).expect("the figure reads");
+    let found = vz_figures::check(&geometry).expect("a figure has few items");
+    geometry
+        .unmeasured
+        .iter()
+        .map(|u| format!("unmeasured: {u:?}"))
+        .chain(
+            found
+                .iter()
+                .map(|f| format!("{}: {}: {}", f.rule, f.key(), f.detail)),
+        )
+        .collect()
+}
+
 fn golden(name: &str, figure: &Figure) {
     assert_eq!(
         figure.faults,
         [],
         "{name}: the figure keeps its layout rules"
+    );
+    assert_eq!(
+        book_rules(&figure.svg),
+        Vec::<String>::new(),
+        "{name}: the figure keeps the book's layout rules"
     );
     assert!(
         figure.width <= WIDTH_MAX,

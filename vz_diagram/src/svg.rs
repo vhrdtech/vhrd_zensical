@@ -1,6 +1,6 @@
 //! The laid-out figure written as SVG: classes of `vz-figures.css` only, no colour or font of its own
 
-use crate::geom::{Bx, P, arc_flags, circle};
+use crate::geom::{Bx, Cubic, P, arc_cubics, cubics};
 use crate::layout::{Layout, Map, Panel};
 use crate::scene::{Dot, Kind, Path, Seg, Thing};
 use crate::text::Block;
@@ -142,23 +142,9 @@ fn path_d(path: &Path, map: &Map) -> String {
             }
             Seg::Arc { mid, to } => {
                 let (mid, to) = (map.p(mid), map.p(to));
-                match circle(at, mid, to) {
-                    Some((c, r)) => {
-                        let (large, sweep) = arc_flags(at, mid, to, c);
-                        write!(
-                            d,
-                            " A{r} {r} 0 {} {} {} {}",
-                            u8::from(large),
-                            u8::from(sweep),
-                            num(to.x),
-                            num(to.y),
-                            r = num(r)
-                        )
-                        .expect(TO_STRING);
-                    }
-                    None => {
-                        write!(d, " L{} {}", num(to.x), num(to.y)).expect(TO_STRING);
-                    }
+                match arc_cubics(at, mid, to) {
+                    Some(pieces) => write_cubics(&mut d, &pieces),
+                    None => write!(d, " L{} {}", num(to.x), num(to.y)).expect(TO_STRING),
                 }
                 at = to;
             }
@@ -168,10 +154,29 @@ fn path_d(path: &Path, map: &Map) -> String {
     d
 }
 
-/// A circle as a closed path of two arcs
+/// Cubic pieces as path commands
+fn write_cubics(d: &mut String, pieces: &[Cubic]) {
+    for [c1, c2, end] in pieces {
+        write!(
+            d,
+            " C{} {} {} {} {} {}",
+            num(c1.x),
+            num(c1.y),
+            num(c2.x),
+            num(c2.y),
+            num(end.x),
+            num(end.y)
+        )
+        .expect(TO_STRING);
+    }
+}
+
+/// A circle as a closed path of four quarter curves
 fn circle_d(c: P, r: f64) -> String {
-    let (x0, x1, y, r) = (num(c.x - r), num(c.x + r), num(c.y), num(r));
-    format!("M{x0} {y} A{r} {r} 0 1 0 {x1} {y} A{r} {r} 0 1 0 {x0} {y}Z")
+    let mut d = format!("M{} {}", num(c.x + r), num(c.y));
+    write_cubics(&mut d, &cubics(c, r, 0.0, std::f64::consts::TAU));
+    d.push('Z');
+    d
 }
 
 fn polygon_d(points: &[P], map: &Map) -> String {

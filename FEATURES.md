@@ -66,7 +66,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 
 - 🚧 `BOARD-1` board-formats: `vz_core::board` reads a board snapshot (`*.board.toml`), a diagram file (`*.diagram.toml`) and the `/// board | NAME` page block, and selects what a view draws; valid and refused fixtures; `turn` lays a board on its side. Open: the extension.
 - ✅ `BOARD-2` board-pull: `vz board pull BOARD --to FILE` writes a board snapshot from a KiCad 8, 9 or 10 board (`vz_board`, through better_erc's reader): Edge.Cuts joined into loops, holes, footprints, connector pads, Rooms and Blocks by layer name, lengths from the place origin, and notes on what it leaves out. `--check` compares the snapshot's hash with its board, or says the board is not there.
-- 🚧 `BOARD-3` board-render: `vz_diagram::render` draws a view of a board snapshot as an SVG of vz-figures.css classes only: faint outline, block tints, connector glyphs, part boxes, captions outside on one-bend leaders that never cross, both sides side by side (the bottom seen from below), dim and highlight; it checks its own layout. Golden SVGs of synthetic boards; `VZ_DIAGRAMS` checks private boards. Open: the layout rules of `vz_figures`.
+- 🚧 `BOARD-3` board-render: `vz_diagram::render` draws a view of a board snapshot as an SVG of vz-figures.css classes only: faint outline, block tints, connector glyphs, part boxes, captions outside on one-bend leaders that never cross, both sides side by side (the bottom seen from below), dim and highlight; it checks its own layout. Golden SVGs of synthetic boards and `VZ_DIAGRAMS`'s private boards keep its rules and `vz_figures`'s.
 
 ## PKG - package and command
 

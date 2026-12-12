@@ -1,7 +1,7 @@
-//! The figure's own check of its layout: text clear of text and of parts, leaders that neither cross nor run
-//! through text, everything on the canvas
+//! The figure's own check of its layout: text clear of text, of parts and of the board's edge, leaders that
+//! neither cross nor run through text, everything on the canvas
 
-use crate::geom::{Bx, P};
+use crate::geom::{Bx, P, edges, segment_enters};
 use crate::layout::Layout;
 use crate::scene::Kind;
 use draw_check::{Pt, Rect, Segment, Shape, overlap_area, separation_under, sweep};
@@ -12,7 +12,8 @@ const UNIT: f64 = 100.0;
 /// A layout rule a figure breaks
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fault {
-    /// The rule: `text-overlap`, `text-on-part`, `leader-cross`, `leader-through-text` or `off-canvas`
+    /// The rule: `text-overlap`, `text-on-part`, `text-on-edge`, `leader-cross`, `leader-through-text` or
+    /// `off-canvas`
     pub rule: &'static str,
     /// What breaks it, by the text involved
     pub what: String,
@@ -47,6 +48,8 @@ struct Drawn {
     words: Vec<Words>,
     leaders: Vec<Leader>,
     parts: Vec<Bx>,
+    /// The edges of the board's outlines and cutouts
+    edges: Vec<(P, P)>,
 }
 
 impl Drawn {
@@ -83,6 +86,10 @@ impl Drawn {
                     Kind::Part { body } | Kind::Connector { body, .. } => Some(panel.map.bx(*body)),
                     Kind::Block { .. } | Kind::Room { .. } => None,
                 }));
+            for path in std::iter::once(&panel.scene.outline).chain(&panel.scene.cutouts) {
+                let points: Vec<P> = path.points().into_iter().map(|q| panel.map.p(q)).collect();
+                out.edges.extend(edges(&points));
+            }
         }
         out
     }
@@ -107,6 +114,7 @@ pub(crate) fn check(layout: &Layout) -> Vec<Fault> {
                 what: format!("'{}'", w.text),
             }),
     );
+    faults.extend(text_on_edges(&drawn.words, &drawn.edges));
     faults.extend(leader_crossings(&drawn.leaders));
     faults.extend(leaders_through_text(&drawn.leaders, &drawn.words, &boxes));
     let canvas = Bx::new(0.0, 0.0, layout.width, layout.height);
@@ -121,6 +129,18 @@ pub(crate) fn check(layout: &Layout) -> Vec<Fault> {
             }),
     );
     faults
+}
+
+/// Lines of text an edge of the board runs through
+fn text_on_edges(words: &[Words], edges: &[(P, P)]) -> Vec<Fault> {
+    words
+        .iter()
+        .filter(|w| edges.iter().any(|&(a, b)| segment_enters(a, b, w.bx)))
+        .map(|w| Fault {
+            rule: "text-on-edge",
+            what: format!("'{}'", w.text),
+        })
+        .collect()
 }
 
 /// Lines of two captions whose glyph boxes overlap
@@ -239,5 +259,25 @@ mod tests {
         let through = leaders_through_text(&l, &w, &shapes(&w));
         assert_eq!(through.len(), 1, "{through:?}");
         assert_eq!(through[0].what, "the leader of 'C' through 'D'");
+    }
+
+    #[test]
+    fn text_the_board_edge_runs_through_is_found() {
+        let w = [
+            words("across", 0, Bx::new(0.0, 0.0, 20.0, 10.0)),
+            words("beside", 1, Bx::new(30.0, 0.0, 50.0, 10.0)),
+        ];
+        let edge = [
+            (P::new(10.0, -5.0), P::new(10.0, 15.0)),
+            (P::new(25.0, -5.0), P::new(25.0, 15.0)),
+        ];
+        let faults = text_on_edges(&w, &edge);
+        assert_eq!(
+            faults,
+            [Fault {
+                rule: "text-on-edge",
+                what: "'across'".to_owned()
+            }]
+        );
     }
 }

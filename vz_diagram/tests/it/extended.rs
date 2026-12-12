@@ -73,6 +73,11 @@ fn every_view_of_the_extended_boards_keeps_the_layout_rules() {
                 std::fs::write(out.join(format!("{name}.{view}.svg")), &figure.svg).unwrap();
             }
             faults.extend(
+                crate::book_rules(&figure.svg)
+                    .into_iter()
+                    .map(|f| format!("{name} {view}: {f}")),
+            );
+            faults.extend(
                 figure
                     .faults
                     .iter()
