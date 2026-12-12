@@ -10,6 +10,12 @@
 //! font. `font-size` and `font-weight` attributes win. The width of a text comes from the caller's [`TextMetrics`],
 //! its height from [`ASCENT`] and [`DESCENT`] of the size.
 //!
+//! Each shape also has its [`Outline`]: the straight pieces it draws, a curve flattened into
+//! [`CURVE_STEPS`] pieces and a circle or ellipse into a polygon of [`ROUND_CORNERS`] corners, for checks that
+//! need its edges rather than its box. Whether it strokes that outline comes from the kit's classes too: `line`,
+//! `thin`, `accent-line`, `hatch`, `hollow` and a colour class on a `path` stroke; `head`, `faint` and a colour class
+//! on another shape do not; a `stroke` attribute wins; an element without any of them strokes as its parent does.
+//!
 //! An element it cannot measure (an arc, a `rotate`, a unit other than `px`, a `use`, an `image`) is listed in
 //! [`Geometry::unmeasured`] with its line and why, never guessed. Elements in `defs`, `clipPath`, `mask`,
 //! `symbol`, `marker` and `pattern` are not drawn and are skipped. Types and a parser over a text the caller reads;
@@ -27,6 +33,10 @@ pub const TRANSFORMS_MAX: usize = 16;
 pub const COORDINATE_MAX: f64 = 1.0e9;
 /// Characters in one text chunk at most
 pub const TEXT_CHARS_MAX: usize = 4096;
+/// The straight pieces one curve of a path is drawn as in its outline
+pub const CURVE_STEPS: usize = 8;
+/// The corners of the polygon a circle or an ellipse is drawn as in its outline
+pub const ROUND_CORNERS: usize = 16;
 
 /// The font size of a `text`, in user units (`.vz-svg text` in `vz-figures.css`)
 pub const TEXT_PX: f64 = 13.0;
@@ -133,6 +143,8 @@ pub enum Anchor {
 pub struct Text {
     /// The words, whitespace collapsed
     pub content: String,
+    /// Where it is set: `x` on its anchor, `y` on its baseline, in user units of the root
+    pub at: (f64, f64),
     /// The font size, in user units of the root
     pub font_px: f64,
     /// Whether the weight is 600 or more
@@ -154,6 +166,32 @@ pub struct Item {
     pub bounds: Rect,
     /// The text of a [`Shape::Text`]
     pub text: Option<Text>,
+    /// The straight pieces it draws; none for a text
+    pub outline: Vec<Outline>,
+    /// Whether it strokes its outline; false for a text
+    pub stroked: bool,
+}
+
+/// A run of straight pieces through points, in user units of the root
+#[derive(Debug, Clone, PartialEq)]
+pub struct Outline {
+    /// The points in drawing order
+    pub points: Vec<(f64, f64)>,
+    /// Whether a piece joins the last point back to the first
+    pub closed: bool,
+}
+
+impl Outline {
+    /// The straight pieces, each from one point to the next
+    pub fn pieces(&self) -> impl Iterator<Item = ((f64, f64), (f64, f64))> + '_ {
+        let back = self
+            .points
+            .last()
+            .zip(self.points.first())
+            .filter(|_| self.closed && self.points.len() > 2)
+            .map(|(a, b)| (*a, *b));
+        self.points.windows(2).map(|w| (w[0], w[1])).chain(back)
+    }
 }
 
 /// An element the reader cannot measure
@@ -248,6 +286,7 @@ struct Style {
     bold: bool,
     mono: bool,
     anchor: Anchor,
+    stroke: bool,
 }
 
 /// An open element
@@ -283,13 +322,39 @@ struct TextState {
     depth: usize,
 }
 
+/// The kit's classes that stroke an element's outline
+const STROKE_CLASSES: [&str; 5] = ["line", "thin", "accent-line", "hatch", "hollow"];
+/// The kit's colour classes: they fill a shape, and stroke a `path`
+const COLOUR_CLASSES: [&str; 7] = ["blue", "green", "purple", "amber", "teal", "accent", "ink"];
+
+/// Whether the kit's classes stroke an element, if they decide it
+fn class_stroke(local: &str, classes: &[&str]) -> Option<bool> {
+    let has = |set: &[&str]| classes.iter().any(|c| set.contains(c));
+    if classes.contains(&"head") {
+        Some(false)
+    } else if has(&STROKE_CLASSES) || (local == "path" && has(&COLOUR_CLASSES)) {
+        Some(true)
+    } else if classes.contains(&"faint") || has(&COLOUR_CLASSES) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 /// The style of an element: what it sets over its parent's, and why it cannot be read if it cannot
-fn element_style(tag: &Tag<'_>, is_text: bool, parent: Style) -> (Style, Option<&'static str>) {
+fn element_style(tag: &Tag<'_>, local: &str, parent: Style) -> (Style, Option<&'static str>) {
+    let is_text = local == "text";
     let mut style = parent;
     let classes: Vec<&str> = attribute(tag, "class")
         .map(|c| c.split_whitespace().collect())
         .unwrap_or_default();
     style.mono |= classes.contains(&"mono");
+    if let Some(stroke) = class_stroke(local, &classes) {
+        style.stroke = stroke;
+    }
+    if let Some(value) = attribute(tag, "stroke") {
+        style.stroke = value.trim() != "none";
+    }
     if is_text {
         if classes.contains(&"small") {
             style.font_px = TEXT_SMALL_PX;
@@ -427,6 +492,7 @@ impl<'a> Reader<'a, '_> {
                 bold: false,
                 mono: false,
                 anchor: Anchor::Start,
+                stroke: false,
             },
             |p| p.style,
         );
@@ -437,9 +503,9 @@ impl<'a> Reader<'a, '_> {
             (parent, _) => parent,
         };
         let is_text = local == "text";
-        let (style, lost) = element_style(tag, is_text, style);
+        let (style, lost) = element_style(tag, local, style);
         if !hidden && self.text.is_none() && !self.stack.is_empty() {
-            self.draw(tag, local, line, &ctm)?;
+            self.draw(tag, local, line, &ctm, style.stroke)?;
         } else if !hidden && self.text.is_some() {
             self.inside_text(tag, local, line, &ctm, style, lost);
         }
@@ -502,6 +568,7 @@ impl<'a> Reader<'a, '_> {
         local: &str,
         line: usize,
         ctm: &Result<Affine, &'static str>,
+        stroked: bool,
     ) -> Result<(), &'static str> {
         let shape = match local {
             "rect" => Shape::Rect,
@@ -523,11 +590,13 @@ impl<'a> Reader<'a, '_> {
             Err(why) => Err(*why),
         };
         match measured {
-            Ok(bounds) => self.push(Item {
+            Ok((bounds, outline)) => self.push(Item {
                 line,
                 shape,
                 bounds,
                 text: None,
+                outline,
+                stroked,
             })?,
             Err(why) => self.unmeasured(line, local, why),
         }
@@ -699,7 +768,10 @@ impl<'a> Reader<'a, '_> {
                 line: chunk.line,
                 shape: Shape::Text,
                 bounds,
+                outline: Vec::new(),
+                stroked: false,
                 text: Some(Text {
+                    at: ctm.apply((x, y)),
                     content,
                     font_px: font_px * ctm.d.abs(),
                     bold: runs.iter().any(|r| r.style.bold),
@@ -863,42 +935,102 @@ fn transform(value: &str) -> Result<Affine, &'static str> {
     Ok(out)
 }
 
-/// The box of a shape element under `ctm`
-fn measure(shape: Shape, tag: &Tag<'_>, ctm: &Affine) -> Result<Rect, &'static str> {
-    let points: Vec<(f64, f64)> = match shape {
+/// The box and the outline of a shape element under `ctm`
+fn measure(
+    shape: Shape,
+    tag: &Tag<'_>,
+    ctm: &Affine,
+) -> Result<(Rect, Vec<Outline>), &'static str> {
+    let (points, outline) = match shape {
         Shape::Rect => return measure_rect(tag, ctm),
         Shape::Circle | Shape::Ellipse => return measure_round(shape, tag, ctm),
-        Shape::Line => vec![
-            (optional(tag, "x1")?, optional(tag, "y1")?),
-            (optional(tag, "x2")?, optional(tag, "y2")?),
-        ],
+        Shape::Line => {
+            let ends = vec![
+                (optional(tag, "x1")?, optional(tag, "y1")?),
+                (optional(tag, "x2")?, optional(tag, "y2")?),
+            ];
+            (ends.clone(), vec![open(ends)])
+        }
         Shape::Polyline | Shape::Polygon => {
-            point_list(attribute(tag, "points").ok_or("a shape without points")?)?
+            let points = point_list(attribute(tag, "points").ok_or("a shape without points")?)?;
+            let outline = Outline {
+                points: points.clone(),
+                closed: shape == Shape::Polygon,
+            };
+            (points, vec![outline])
         }
         Shape::Path => path_points(attribute(tag, "d").ok_or("a path without d")?)?,
         Shape::Text => return Err("a text is measured as a chunk"),
     };
-    Rect::over(points.into_iter().map(|p| ctm.apply(p))).ok_or("a shape without points")
+    let bounds =
+        Rect::over(points.into_iter().map(|p| ctm.apply(p))).ok_or("a shape without points")?;
+    let outline = outline
+        .into_iter()
+        .map(|o| Outline {
+            points: o.points.into_iter().map(|p| ctm.apply(p)).collect(),
+            closed: o.closed,
+        })
+        .collect();
+    Ok((bounds, outline))
 }
 
-/// The box of a `rect`
-fn measure_rect(tag: &Tag<'_>, ctm: &Affine) -> Result<Rect, &'static str> {
+/// An open outline through `points`
+fn open(points: Vec<(f64, f64)>) -> Outline {
+    Outline {
+        points,
+        closed: false,
+    }
+}
+
+/// The box and the outline of a `rect`; rounded corners are drawn square
+fn measure_rect(tag: &Tag<'_>, ctm: &Affine) -> Result<(Rect, Vec<Outline>), &'static str> {
     let (x, y) = (optional(tag, "x")?, optional(tag, "y")?);
     let w = required(tag, "width", "a rect without a width in px")?;
     let h = required(tag, "height", "a rect without a height in px")?;
     if w < 0.0 || h < 0.0 {
         return Err("a negative size");
     }
-    Ok(ctm.rect(Rect {
+    let corners = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)];
+    let outline = Outline {
+        points: corners.iter().map(|p| ctm.apply(*p)).collect(),
+        closed: true,
+    };
+    let bounds = ctm.rect(Rect {
         x0: x,
         y0: y,
         x1: x + w,
         y1: y + h,
-    }))
+    });
+    Ok((bounds, vec![outline]))
 }
 
-/// The box of a `circle` or an `ellipse`
-fn measure_round(shape: Shape, tag: &Tag<'_>, ctm: &Affine) -> Result<Rect, &'static str> {
+/// The corners of a polygon of [`ROUND_CORNERS`] corners on the unit circle, from 3 o'clock on. Square roots only,
+/// so every platform draws the same corners.
+fn unit_round() -> [(f64, f64); ROUND_CORNERS] {
+    let s2 = std::f64::consts::FRAC_1_SQRT_2;
+    let c1 = (2.0 + std::f64::consts::SQRT_2).sqrt() / 2.0;
+    let s1 = (2.0 - std::f64::consts::SQRT_2).sqrt() / 2.0;
+    // a sixteenth of a turn apart: cos and sin of 0, 22.5, 45 and 67.5 degrees, then by quarter turns
+    let quarter = [(1.0, 0.0), (c1, s1), (s2, s2), (s1, c1)];
+    let mut out = [(0.0, 0.0); ROUND_CORNERS];
+    for (i, slot) in out.iter_mut().enumerate() {
+        let (c, s) = quarter[i % 4];
+        *slot = match i / 4 {
+            0 => (c, s),
+            1 => (-s, c),
+            2 => (-c, -s),
+            _ => (s, -c),
+        };
+    }
+    out
+}
+
+/// The box and the outline of a `circle` or an `ellipse`
+fn measure_round(
+    shape: Shape,
+    tag: &Tag<'_>,
+    ctm: &Affine,
+) -> Result<(Rect, Vec<Outline>), &'static str> {
     let (cx, cy) = (optional(tag, "cx")?, optional(tag, "cy")?);
     let (rx, ry) = if shape == Shape::Circle {
         let r = required(tag, "r", "a circle without an r in px")?;
@@ -915,12 +1047,20 @@ fn measure_round(shape: Shape, tag: &Tag<'_>, ctm: &Affine) -> Result<Rect, &'st
     if !ctm.axis_aligned() {
         return Err("a circle or ellipse under a rotating or skewing matrix");
     }
-    Ok(ctm.rect(Rect {
+    let outline = Outline {
+        points: unit_round()
+            .iter()
+            .map(|(c, s)| ctm.apply((cx + rx * c, cy + ry * s)))
+            .collect(),
+        closed: true,
+    };
+    let bounds = ctm.rect(Rect {
         x0: cx - rx,
         y0: cy - ry,
         x1: cx + rx,
         y1: cy + ry,
-    }))
+    });
+    Ok((bounds, vec![outline]))
 }
 
 /// A `points` list: pairs of numbers
@@ -1018,6 +1158,8 @@ fn reflected(at: (f64, f64), control: Option<((f64, f64), char)>, kind: char) ->
 /// The pen of a path being read: where it is, where the subpath began, the last control point and what left it
 struct Pen {
     points: Vec<(f64, f64)>,
+    /// The subpaths drawn, curves flattened
+    subpaths: Vec<Outline>,
     at: (f64, f64),
     start: (f64, f64),
     /// The last control point, and whether a cubic (`C`, `S`) or a quadratic (`Q`, `T`) left it
@@ -1035,10 +1177,26 @@ impl Pen {
 
     /// A curve to the scanner's point through `control`, left by `kind`
     fn curve(&mut self, controls: &[(f64, f64)], end: (f64, f64), kind: char) {
+        let from = self.at;
         self.points.extend_from_slice(controls);
         self.points.push(end);
+        for step in 1..=CURVE_STEPS {
+            let t = step as f64 / CURVE_STEPS as f64;
+            self.draw_to(bezier(from, controls, end, t));
+        }
         self.control = controls.last().map(|c| (*c, kind));
         self.at = end;
+    }
+
+    /// A straight piece of the outline to `p`; after a close it starts a new subpath where the last one began
+    fn draw_to(&mut self, p: (f64, f64)) {
+        match self.subpaths.last_mut() {
+            Some(open) if !open.closed => open.points.push(p),
+            _ => self.subpaths.push(Outline {
+                points: vec![self.start, p],
+                closed: false,
+            }),
+        }
     }
 
     /// One command's numbers
@@ -1048,13 +1206,19 @@ impl Pen {
             'M' | 'L' => {
                 let p = self.pair(scan, relative)?;
                 self.points.push(p);
-                self.at = p;
-                self.control = None;
                 if command.eq_ignore_ascii_case(&'M') {
                     self.start = p;
+                    self.subpaths.push(open(vec![p]));
+                } else {
+                    self.draw_to(p);
                 }
+                self.at = p;
+                self.control = None;
             }
             'Z' => {
+                if let Some(last) = self.subpaths.last_mut() {
+                    last.closed = true;
+                }
                 self.at = self.start;
                 self.control = None;
             }
@@ -1067,6 +1231,7 @@ impl Pen {
                     (self.at.0, base.1 + v)
                 };
                 self.points.push(self.at);
+                self.draw_to(self.at);
                 self.control = None;
             }
             'A' => return Err("an arc"),
@@ -1109,11 +1274,32 @@ impl Pen {
 
 const PATH_BAD: &str = "path data it cannot read";
 
-/// The points and control points of path data, in the path's own coordinates
-fn path_points(d: &str) -> Result<Vec<(f64, f64)>, &'static str> {
+/// The point at `t` of a quadratic (one control) or cubic (two controls) curve
+fn bezier(from: (f64, f64), controls: &[(f64, f64)], end: (f64, f64), t: f64) -> (f64, f64) {
+    let u = 1.0 - t;
+    let mix = |a: f64, b: f64, c: f64, d: Option<f64>| match d {
+        None => u * u * a + 2.0 * u * t * b + t * t * c,
+        Some(d) => u * u * u * a + 3.0 * u * u * t * b + 3.0 * u * t * t * c + t * t * t * d,
+    };
+    match controls {
+        [c] => (mix(from.0, c.0, end.0, None), mix(from.1, c.1, end.1, None)),
+        [c1, c2] => (
+            mix(from.0, c1.0, c2.0, Some(end.0)),
+            mix(from.1, c1.1, c2.1, Some(end.1)),
+        ),
+        _ => end,
+    }
+}
+
+/// A shape's points and control points, and the outlines it draws, in its own coordinates
+type Drawn = (Vec<(f64, f64)>, Vec<Outline>);
+
+/// The points and control points of path data, and its subpaths, in the path's own coordinates
+fn path_points(d: &str) -> Result<Drawn, &'static str> {
     let mut scan = Scanner { rest: d };
     let mut pen = Pen {
         points: Vec::new(),
+        subpaths: Vec::new(),
         at: (0.0, 0.0),
         start: (0.0, 0.0),
         control: None,
@@ -1124,7 +1310,8 @@ fn path_points(d: &str) -> Result<Vec<(f64, f64)>, &'static str> {
     }
     loop {
         pen.segment(command, &mut scan)?;
-        if pen.points.len() > POINTS_MAX {
+        let drawn: usize = pen.subpaths.iter().map(|o| o.points.len()).sum();
+        if pen.points.len() > POINTS_MAX || drawn > POINTS_MAX {
             return Err("more points than POINTS_MAX");
         }
         // More numbers after a move repeat as lines
@@ -1141,7 +1328,7 @@ fn path_points(d: &str) -> Result<Vec<(f64, f64)>, &'static str> {
             return Err(PATH_BAD);
         }
     }
-    Ok(pen.points)
+    Ok((pen.points, pen.subpaths))
 }
 
 #[cfg(test)]
@@ -1231,5 +1418,57 @@ mod tests {
         assert_eq!((b.x0, b.x1), (0.0, 2.0 * TEXT_SMALL_PX));
         assert!((b.y0 - (10.0 - ASCENT * TEXT_SMALL_PX)).abs() < 1e-9);
         assert!((b.y1 - (10.0 + DESCENT * TEXT_SMALL_PX)).abs() < 1e-9);
+    }
+
+    fn stroked(svg: &str) -> Vec<bool> {
+        read(svg, &Wide)
+            .unwrap()
+            .items
+            .iter()
+            .map(|i| i.stroked)
+            .collect()
+    }
+
+    #[test]
+    fn a_shape_strokes_by_the_kits_classes_its_attribute_or_its_parent() {
+        let svg = concat!(
+            "<svg>",
+            "<path d=\"M0 0 H9\" class=\"line\"/><path d=\"M0 0 H9\" class=\"faint\"/>",
+            "<path d=\"M0 0 H9\" class=\"blue\"/><rect width=\"9\" height=\"9\" class=\"blue\"/>",
+            "<rect width=\"9\" height=\"9\" class=\"thin\"/><path d=\"M0 0 H9\" class=\"line head\"/>",
+            "<rect width=\"9\" height=\"9\" stroke=\"#000\"/><path d=\"M0 0 H9\" class=\"line\" stroke=\"none\"/>",
+            "<g class=\"thin\"><circle r=\"3\"/></g><circle r=\"3\"/><text>a</text>",
+            "</svg>"
+        );
+        assert_eq!(
+            stroked(svg),
+            [
+                true, false, true, false, true, false, true, false, true, false, false
+            ]
+        );
+    }
+
+    #[test]
+    fn an_outline_closes_or_runs_open_piece_by_piece() {
+        let g = read(
+            "<svg><rect x=\"1\" y=\"2\" width=\"3\" height=\"4\"/><path d=\"M0 0 H5 V5 M9 9 L9 0 Z\"/></svg>",
+            &Wide,
+        )
+        .unwrap();
+        let rect = &g.items[0].outline;
+        assert_eq!(rect.len(), 1);
+        assert!(rect[0].closed);
+        assert_eq!(rect[0].pieces().count(), 4);
+        let path = &g.items[1].outline;
+        assert_eq!(
+            path.iter()
+                .map(|o| (o.points.clone(), o.closed))
+                .collect::<Vec<_>>(),
+            [
+                (vec![(0.0, 0.0), (5.0, 0.0), (5.0, 5.0)], false),
+                (vec![(9.0, 9.0), (9.0, 0.0)], true),
+            ]
+        );
+        assert_eq!(path[1].pieces().count(), 1);
     }
 }
