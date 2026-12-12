@@ -1,5 +1,7 @@
 //! The shared fixtures (`tests/fixtures`), which the package's Python tests read too.
 
+mod board;
+
 use std::path::{Path, PathBuf};
 use vz_core::abbreviations::{Abbreviations, AbbreviationsError};
 use vz_core::code_index::{FORMAT, Index, Kind};
@@ -19,13 +21,19 @@ fn read(path: &Path) -> String {
     std::fs::read_to_string(path).expect("a fixture is readable text")
 }
 
-/// Each `err-*.toml` of a format with its error kind: the file name's part after `err-` that names a kind
-fn error_files(format: &str, kinds: &[&'static str]) -> Vec<(PathBuf, &'static str)> {
+/// Each `err-*` file of a format's folder whose name ends with `suffix`, with its error kind: the name's part
+/// between `err-` and `suffix` that names a kind
+fn error_files(format: &str, suffix: &str, kinds: &[&'static str]) -> Vec<(PathBuf, &'static str)> {
     let mut files: Vec<(PathBuf, &'static str)> = std::fs::read_dir(fixtures(format))
         .expect("the fixtures folder is there")
         .map(|e| e.expect("a fixture's entry is readable").path())
         .filter_map(|p| {
-            let name = p.file_stem()?.to_str()?.strip_prefix("err-")?.to_owned();
+            let name = p
+                .file_name()?
+                .to_str()?
+                .strip_suffix(suffix)?
+                .strip_prefix("err-")?
+                .to_owned();
             let kind = kinds
                 .iter()
                 .find(|k| name == **k || name.starts_with(&format!("{k}-")))
@@ -62,7 +70,7 @@ fn the_glossary_fixture_reads() {
 #[test]
 fn every_glossary_error_fixture_fails_with_its_kind() {
     let kinds = ["parse", "blank-form", "chapter", "two-terms"];
-    for (path, kind) in error_files("glossary", &kinds) {
+    for (path, kind) in error_files("glossary", ".toml", &kinds) {
         let e = Glossary::parse(&read(&path)).unwrap_err();
         let got = match e {
             GlossaryError::TooLarge => "too-large",
@@ -89,7 +97,7 @@ fn the_abbreviations_fixture_reads() {
 #[test]
 fn every_abbreviations_error_fixture_fails_with_its_kind() {
     let kinds = ["parse", "abbreviation", "long-form"];
-    for (path, kind) in error_files("abbreviations", &kinds) {
+    for (path, kind) in error_files("abbreviations", ".toml", &kinds) {
         let e = Abbreviations::parse(&read(&path)).unwrap_err();
         let got = match e {
             AbbreviationsError::TooLarge => "too-large",
@@ -131,7 +139,7 @@ fn every_sources_error_fixture_fails_with_its_kind() {
         "page-twice",
         "page",
     ];
-    for (path, kind) in error_files("sources", &kinds) {
+    for (path, kind) in error_files("sources", ".toml", &kinds) {
         let e = Sources::parse(&read(&path)).unwrap_err();
         let got = match e {
             SourcesError::TooLarge => "too-large",
@@ -179,7 +187,7 @@ fn the_frame_fixture_reads() {
 
 #[test]
 fn every_frame_error_fixture_fails_with_its_kind() {
-    for (path, kind) in error_files("frame", &["parse", "title-twice"]) {
+    for (path, kind) in error_files("frame", ".toml", &["parse", "title-twice"]) {
         let got = match Checks::parse(&read(&path)).unwrap_err() {
             ChecksError::TooLarge => "too-large",
             ChecksError::Parse(_) => "parse",
@@ -226,7 +234,7 @@ fn a_review_file_of_another_format_is_skipped() {
 #[test]
 fn every_review_error_fixture_fails_with_its_kind() {
     let kinds = ["parse", "page", "counts", "date", "runs", "section"];
-    for (path, kind) in error_files("review", &kinds) {
+    for (path, kind) in error_files("review", ".json", &kinds) {
         let got = match Review::parse(&read(&path)).unwrap_err() {
             ReviewError::TooLarge => "too-large",
             ReviewError::Parse(_) => "parse",

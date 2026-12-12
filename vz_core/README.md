@@ -13,6 +13,7 @@ Layer `core`: depends on nothing else in the workspace. spirit_level takes this 
 | `sources` | the sources file: the repositories a book copies pages from, their commits, crates and pages |
 | `frame` | `book_checks.toml`: the reading ramp, shelves and waived fences, and the frame check over the nav and pages |
 | `review` | the review file (`glossator book export`, JSON): each page's proofread lines, last day and section states; another format parses to nothing |
+| `board` | board diagrams: the snapshot `*.board.toml`, the diagram file `*.diagram.toml`, the `/// board` page block, and what a view draws |
 | `stamp` | the footer build stamp's classes, markers and default paths |
 
 `tests/fixtures` holds valid and refused files of each format; the package's Python tests read them too, through the extension module, to check each refusal raises the extension's error.

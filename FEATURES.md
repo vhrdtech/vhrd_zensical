@@ -55,6 +55,10 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 
 - ✅ `COMMENT-1` selection-review: readers select text, then "Comment" adds it to a review kept in localStorage per book; the review's panel edits, removes, downloads and clears comments, and one Send opens a prefilled GitHub issue or Discourse topic with every comment (past 8000 characters the review goes to the clipboard); sending deletes nothing. "Suggest a change" opens the source file in the forge's editor. The `vhrd_zensical.comments` extension marks each block with its source file and line (includes name their own file); `extra.vz_comments` names the target; `vz check` fails a malformed one. Node tests and headless-Chromium tests.
 
+## BOARD - board diagrams
+
+- 🚧 `BOARD-1` board-formats: `vz_core::board` reads a board snapshot (`*.board.toml`), a diagram file (`*.diagram.toml`) and the `/// board | NAME` page block, and selects what a view draws; valid and refused fixtures. Open: `vz board pull`, the renderer and the extension.
+
 ## PKG - package and command
 
 - ✅ `PKG-1` one-wheel: the package `vhrd-zensical` carries the extension module `vhrd_zensical._vz` and the console script `vz` (`vz_cli`), one version; `vz` has `--version`, `--color`, completion and a self-registering command registry.

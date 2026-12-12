@@ -1,0 +1,4 @@
+format = 1
+board = "ok.board.toml"
+
+[views."power view"]

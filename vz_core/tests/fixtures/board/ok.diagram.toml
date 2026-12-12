@@ -1,0 +1,28 @@
+# Every key of the diagram file, drawing ok.board.toml.
+format = 1
+board = "ok.board.toml"
+sides = ["front", "back"]
+
+[elements]
+J1 = { label = "USB-C receptacle", note = "to your computer" }
+J2 = { label = "Header" }
+U1 = { label = "Microcontroller" }
+hub = { block = "USB Hub", label = "USB hub" }
+power = { room = "Power" }
+
+[groups]
+usb = ["J1", "hub"]
+parts = ["U1", "R1"]
+
+[views.tour]
+
+[views.power]
+sides = ["front"]
+show = ["power", "connectors", "R1"]
+hide = ["J2"]
+dim = ["usb"]
+highlight = ["power"]
+
+[views.back]
+sides = ["back"]
+show = ["rooms", "blocks"]

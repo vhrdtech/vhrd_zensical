@@ -4,7 +4,7 @@
 //!
 //! | Label        | Shown as     | What                                       |
 //! |--------------|--------------|--------------------------------------------|
-//! | `fig:NAME`   | Figure 2.14  | a drawing, a chart, a diagram              |
+//! | `fig:NAME`   | Figure 2.14  | a drawing, a chart, a diagram, a board     |
 //! | `tbl:NAME`   | Table 2.3    | a table                                    |
 //! | `cast:NAME`  | Recording 4.1| a terminal recording (its block's `label`) |
 //!
@@ -16,7 +16,7 @@
 //! ```
 //!
 //! NAME is lowercase letters, digits and `-`. A `/// cast` block takes its label as `label: cast:NAME` (see
-//! [`crate::casts`]). A labelled figure holds a `<figcaption>`, where its number goes.
+//! [`crate::casts`]), a `/// board` block as `label: fig:NAME` (see [`crate::board::block`]). A labelled figure holds a `<figcaption>`, where its number goes.
 //!
 //! A chapter is a top-level section of the nav, counted from 1 in nav order. An item's number is its chapter's and
 //! its place among the chapter's items of its kind, in click order: `Figure 2.14` is the fourteenth figure of the
@@ -29,6 +29,7 @@
 //! a fence are the fence's text, and so are references inside a code span. Types and parsers only; the caller
 //! reads the files.
 
+use crate::board;
 use crate::casts;
 use crate::figures::{attribute_in, fence_opening};
 use crate::frame::{Nav, NavError};
@@ -280,11 +281,11 @@ pub fn figures(text: &str) -> (Vec<Item>, Vec<ItemError>) {
     (items, errors)
 }
 
-/// The labelled items of a page's text as its author writes it, in page order: its `<figure>` tags and its
-/// recording blocks, and the figures not fit to number.
+/// The labelled items of a page's text as its author writes it, in page order: its `<figure>` tags, its
+/// recording blocks and its board blocks, and the figures not fit to number.
 ///
 /// A page whose recording blocks do not read gives no recordings: [`casts::check_page`] and the casts extension
-/// name the block.
+/// name the block. A page whose board blocks do not read gives no boards, for the same reason.
 pub fn items(text: &str) -> (Vec<Item>, Vec<ItemError>) {
     let (mut items, errors) = figures(text);
     if let Ok(found) = casts::find(text) {
@@ -294,8 +295,16 @@ pub fn items(text: &str) -> (Vec<Item>, Vec<ItemError>) {
                 line: cast.line,
             })
         }));
-        items.sort_by_key(|item| item.line);
     }
+    if let Ok(found) = board::block::find(text) {
+        items.extend(found.into_iter().filter_map(|block| {
+            block.label.map(|label| Item {
+                label,
+                line: block.line,
+            })
+        }));
+    }
+    items.sort_by_key(|item| item.line);
     (items, errors)
 }
 
@@ -695,6 +704,26 @@ mod tests {
             }
             .to_string(),
             "`fig:A` is no label: `fig:NAME`, NAME lowercase letters, digits and `-`, at most 64 bytes"
+        );
+    }
+
+    #[test]
+    fn a_board_block_label_is_a_figure_in_page_order() {
+        let page = "/// board | b153\n    label: fig:power\n///\n\n<figure id=\"fig:after\"><figcaption>x</figcaption></figure>\n\n```text\n/// board | b153\n    label: fig:in-fence\n///\n```\n/// board | b153\n///\n";
+        let (found, errors) = items(page);
+        assert_eq!(errors, []);
+        assert_eq!(
+            found,
+            [
+                Item {
+                    label: label("fig:power"),
+                    line: 1
+                },
+                Item {
+                    label: label("fig:after"),
+                    line: 5
+                },
+            ]
         );
     }
 

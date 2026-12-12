@@ -13,6 +13,8 @@
 //! - [`code_index`]: the code index's JSON types and their layout version [`code_index::FORMAT`].
 //! - [`sources`]: the sources file, the other repositories a book copies pages from, which `vz refs` indexes.
 //! - [`review`]: the review file, how much of each page has been proofread, which the review extension shows.
+//! - [`board`]: board diagrams: the board snapshot, the diagram file, the `/// board` page block, and what a view
+//!   draws.
 //! - [`stamp`]: the footer build stamp's markers and default paths.
 //!
 //! Types and parsers only: the caller reads the files, bounded by [`FILE_BYTES_MAX`]. No I/O, threads or async
@@ -21,6 +23,7 @@
 pub mod abbreviations;
 pub mod ansi;
 mod blocks;
+pub mod board;
 pub mod casts;
 pub mod code_index;
 pub mod comments;

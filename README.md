@@ -139,7 +139,7 @@ A figure is an SVG a page shows. It follows the page's light or dark scheme and 
 
 A figure, table or recording with a label gets a number, shown at the start of its caption: `Figure 2.14`, the fourteenth figure of the book's second top-level nav section, counted in click order. A reference, the label in double brackets as in `[[fig:call-path]]`, shows the number as a link to the item, wherever it is.
 
-The label is the `<figure>`'s `id`: `fig:` for a figure (a drawing, a chart, a diagram), `tbl:` for a table, `cast:` for a recording, then a name of lowercase letters, digits and `-`, at most 64 bytes. A table or a Mermaid diagram goes in a `<figure markdown="1">` with its caption; a recording takes its label in its `/// cast` block:
+The label is the `<figure>`'s `id`: `fig:` for a figure (a drawing, a chart, a diagram), `tbl:` for a table, `cast:` for a recording, then a name of lowercase letters, digits and `-`, at most 64 bytes. A table or a Mermaid diagram goes in a `<figure markdown="1">` with its caption; a recording takes its label in its `/// cast` block, and a board diagram in its `/// board` block:
 
 ```text
 <figure class="vz-figure" id="fig:call-path" markdown="0">
@@ -382,6 +382,123 @@ The extension marks each block with its source, and the script reads the mark:
 - Suggest a change opens the editor at the address that `repo_url` and `edit_uri` give, at the top of the file. The button shows only when the book has an `edit_uri`.
 
 `vz check` also fails a book that turns on comments, casts, the review or `search.highlight` without listing that feature's two files in `extra_css` and `extra_javascript`, and names the missing entries; a book that sets `vz_comments` but lists neither file would otherwise ship pages no script loads. `vz check` fails on a malformed `vz_comments`, on a `vz_comments` without the extension or without `site_url`, and on a GitHub book that uses the extension without its own `edit_uri` (Zensical's default names the `master` branch). A malformed `vz_comments` also fails the build.
+
+## Board diagrams
+
+A board diagram is a figure of a circuit board drawn from its KiCad layout: the board's shape, its connectors, the parts the text talks about, and the functional blocks marked on the board. Three files describe one diagram. Each file has one owner, so a change to the board, to the book's wording, or to one page touches one file. The status of the commands and the rendering is in [FEATURES.md](FEATURES.md) (BOARD-1).
+
+| File | Written by | Holds |
+|---|---|---|
+| `b153.board.toml`, the snapshot | `vz board pull`, from the `.kicad_pcb` | the board's outline, holes, footprints, connector pads, and the labelled polygons of its Rooms and Blocks layers |
+| `b153.diagram.toml`, the diagram file | you | the snapshot it draws, a book label and note for each element, groups, sides, and named views |
+| a `/// board` block in a page | you | the diagram and view a figure shows, what it hides, dims, and highlights, its caption and label |
+
+### The snapshot
+
+The book's build never reads the board file. The board may live in a private repository, and a KiCad board file is large and changes format between KiCad versions. Instead, `vz board pull` writes a snapshot of what a diagram draws, and the book keeps the snapshot in git next to the diagram file. The snapshot records the board file's SHA-256 hash, so `vz board pull --check` can tell whether the snapshot is older than the board.
+
+Lengths are in millimetres, in the board file's coordinates: x points to the right and y points down, as KiCad shows the board from the top. Angles are in degrees, counterclockwise as seen from the top.
+
+```toml
+format = 1
+board = "b153b/b153b_portwright.kicad_pcb"   # the board file that pull read
+sha256 = "9f86d081...0f00a08"                # its SHA-256 hash, 64 hex digits
+
+[outline]                                    # the board's edge, one closed loop
+start = [0.0, 0.0]
+edges = [{ to = [40.0, 0.0] }, { to = [40.0, 20.0] }, { to = [0.0, 20.0] }, { to = [0.0, 0.0] }]
+
+[[cutout]]                                   # a loop cut out of the board; an arc passes through mid
+start = [10.0, 8.0]
+edges = [{ to = [14.0, 8.0], mid = [12.0, 6.0] }, { to = [10.0, 8.0], mid = [12.0, 10.0] }]
+
+[[hole]]                                     # a drilled hole that is not a connector's pad
+at = [3.0, 3.0]
+diameter = 3.2
+
+[[footprint]]
+ref = "J401"                                 # unique
+value = "USB4105-GF-A"
+library = "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal"
+side = "front"                               # front or back
+at = [20.0, 18.5]
+rotation = 180.0
+body = [[-4.47, -3.6], [4.47, 3.6]]          # the body's box, from the fab drawing, else the courtyard
+connector = true                             # only a connector has pads
+pads = [{ number = "A1", at = [-3.2, -2.7], size = [0.6, 1.15], shape = "roundrect" }]
+
+[[region]]                                   # a labelled polygon of the Rooms or Blocks layers
+layer = "blocks"                             # rooms or blocks
+side = "front"
+label = "USB Hub"                            # several polygons may share a label
+points = [[5.0, 5.0], [15.0, 5.0], [15.0, 12.0], [5.0, 12.0]]
+```
+
+- A footprint's body and pads are in the footprint's own coordinates. A local point `(u, v)` of a footprint at `at` with rotation `r` lies on the board at `at + (u cos r + v sin r, -u sin r + v cos r)`. The local points of a footprint on the back are already mirrored, as the board file holds them.
+- A circular loop, such as a round cutout, is two arcs.
+- A pad's shape is `circle`, `rect`, `oval`, `roundrect`, or `custom`. A through-hole pad has a `drill`, the smaller diameter of its hole.
+- The Rooms layers (`Rooms.F` and `Rooms.B`) mark the area of each schematic sheet. The Blocks layers (`Blocks.F` and `Blocks.B`) mark each functional block. A label is a text placed inside the polygon.
+
+### The diagram file
+
+The diagram file says how the book draws the board. It names the elements the text talks about, in the book's own words, and declares the views that pages show. Its `board` is the snapshot's path from the diagram file's folder.
+
+```toml
+format = 1
+board = "b153.board.toml"
+sides = ["front", "back"]           # the sides drawn; both by default
+
+[elements]                          # a footprint by its reference, or a region by its label
+J401 = { label = "USB-C receptacle", note = "to your computer" }
+hub = { block = "USB Hub", label = "USB hub" }
+power = { room = "Power" }
+
+[groups]                            # elements and footprint references
+usb = ["J401", "J101", "hub"]
+
+[views.power]                       # a named view; every key is optional
+sides = ["front"]
+show = ["power", "connectors"]      # only these
+hide = ["J101"]
+dim = ["usb"]
+highlight = ["Q201"]
+```
+
+An element without `room` or `block` is the footprint that its key names. A region element names every polygon with that label on its layer, on both sides. A name in a group, a view, or a page block is one of these:
+
+- An element.
+- A group. A group holds elements and footprint references, not other groups.
+- One of the sets `connectors`, `rooms`, and `blocks`: every connector, every room, and every block.
+- The reference of any footprint on the board, such as a resistor that has no element of its own.
+
+Names are ASCII letters, digits, and `_.-`, so a list never needs quotes. A region element or a group may not take a footprint's reference as its name, because the name would then mean two things.
+
+### The board block
+
+A page shows a diagram with a `/// board` block. The text after `|` is the diagram's name: `b153` reads `b153.diagram.toml`. The options are indented `key: value` lines, each optional and given once:
+
+```text
+/// board | b153
+    view: power
+    show: power, connectors
+    hide: J101
+    dim: usb, header
+    highlight: Q201
+    caption: VBUS runs from the plug to the receptacle through the switch.
+    label: fig:vbus-path
+///
+```
+
+The figure draws the board's outline on each side, then the items that the view and the block select:
+
+1. Without a `view`, the figure starts from the diagram's default: every block region, every connector, and every element.
+2. A `show` list replaces that start with only the items it names. The block's `show` wins over the view's.
+3. The `dim` and `highlight` lists of the view and the block add their items. A dimmed item is drawn faint and without its label, and a highlighted item is drawn in the accent colour. An item in both lists is highlighted.
+4. The `hide` lists of the view and the block remove their items, whatever the other lists say.
+
+The `caption` is one line under the figure. The `label` is a figure label such as `fig:vbus-path`: it numbers the board as a figure, and `[[fig:vbus-path]]` in the text refers to it, as described in [Numbered figures, tables and recordings](#numbered-figures-tables-and-recordings).
+
+The kit refuses a snapshot or a diagram file that does not read, a diagram file whose names the snapshot does not resolve, and a block that names an unknown view or name. The formats' reference is `vz_core::board`, and the files in `vz_core/tests/fixtures/board` show every key.
 
 ## Layout
 

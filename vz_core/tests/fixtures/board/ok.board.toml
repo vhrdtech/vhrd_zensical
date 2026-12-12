@@ -1,0 +1,153 @@
+# A synthetic board with every key of the snapshot: 40 x 24 mm, rounded corners, a round cutout.
+format = 1
+board = "hw/demo/demo.kicad_pcb"
+sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+
+[outline]
+start = [2.0, 0.0]
+
+[[outline.edges]]
+to = [38.0, 0.0]
+
+[[outline.edges]]
+to = [40.0, 2.0]
+mid = [39.414214, 0.585786]
+
+[[outline.edges]]
+to = [40.0, 22.0]
+
+[[outline.edges]]
+to = [38.0, 24.0]
+mid = [39.414214, 23.414214]
+
+[[outline.edges]]
+to = [2.0, 24.0]
+
+[[outline.edges]]
+to = [0.0, 22.0]
+mid = [0.585786, 23.414214]
+
+[[outline.edges]]
+to = [0.0, 2.0]
+
+[[outline.edges]]
+to = [2.0, 0.0]
+mid = [0.585786, 0.585786]
+
+[[cutout]]
+start = [30.0, 12.0]
+
+[[cutout.edges]]
+to = [34.0, 12.0]
+mid = [32.0, 10.0]
+
+[[cutout.edges]]
+to = [30.0, 12.0]
+mid = [32.0, 14.0]
+
+[[hole]]
+at = [3.5, 3.5]
+diameter = 3.2
+
+[[hole]]
+at = [36.5, 20.5]
+diameter = 3.2
+
+[[footprint]]
+ref = "J1"
+value = "USB-C"
+library = "Demo:USB_C_Receptacle"
+side = "front"
+at = [20.0, 21.0]
+rotation = 180.0
+body = [[-4.5, -3.6], [4.5, 3.6]]
+connector = true
+
+[[footprint.pads]]
+number = "A1"
+at = [-3.2, -2.7]
+size = [0.6, 1.15]
+shape = "roundrect"
+
+[[footprint.pads]]
+number = "B1"
+at = [3.2, -2.7]
+size = [0.6, 1.15]
+shape = "roundrect"
+
+[[footprint.pads]]
+number = "S1"
+at = [-4.3, -2.2]
+size = [1.0, 2.1]
+shape = "oval"
+drill = 0.6
+
+[[footprint]]
+ref = "J2"
+value = "Header 1x3"
+library = "Demo:PinHeader_1x03_P2.54mm"
+side = "back"
+at = [5.0, 12.0]
+rotation = 90.0
+connector = true
+
+[[footprint.pads]]
+number = "1"
+at = [0.0, 0.0]
+size = [1.7, 1.7]
+shape = "rect"
+drill = 1.0
+
+[[footprint.pads]]
+number = "2"
+at = [0.0, 2.54]
+size = [1.7, 1.7]
+shape = "circle"
+drill = 1.0
+
+[[footprint.pads]]
+number = "3"
+at = [0.0, 5.08]
+size = [1.7, 1.7]
+shape = "custom"
+rotation = 45.0
+drill = 1.0
+
+[[footprint]]
+ref = "U1"
+value = "MCU"
+library = "Demo:QFN-32"
+side = "front"
+at = [20.0, 9.0]
+body = [[-2.5, -2.5], [2.5, 2.5]]
+
+[[footprint]]
+ref = "R1"
+value = "10k"
+side = "back"
+at = [12.0, 6.0]
+rotation = -90.0
+
+[[region]]
+layer = "rooms"
+side = "front"
+label = "Power"
+points = [[1.0, 14.0], [14.0, 14.0], [14.0, 23.0], [1.0, 23.0]]
+
+[[region]]
+layer = "rooms"
+side = "back"
+label = "Power"
+points = [[1.0, 1.0], [14.0, 1.0], [14.0, 10.0]]
+
+[[region]]
+layer = "blocks"
+side = "front"
+label = "USB Hub"
+points = [[15.0, 15.0], [25.0, 15.0], [25.0, 23.0], [15.0, 23.0]]
+
+[[region]]
+layer = "blocks"
+side = "front"
+label = "MCU"
+points = [[16.0, 5.0], [24.0, 5.0], [24.0, 13.0], [16.0, 13.0]]

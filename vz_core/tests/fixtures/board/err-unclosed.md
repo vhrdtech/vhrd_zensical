@@ -1,0 +1,2 @@
+/// board | ok
+    view: power

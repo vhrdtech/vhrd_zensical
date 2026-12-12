@@ -1,6 +1,6 @@
 [package]
 name = "vz_core"
-description = "The book kit's formats: glossary, abbreviations, extension settings, the frame file, the code index schema, the review file and the stamp's markers; types and parsers, no I/O"
+description = "The book kit's formats: glossary, abbreviations, extension settings, the frame file, the code index schema, the review file, the board diagram files and the stamp's markers; types and parsers, no I/O"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
@@ -13,6 +13,10 @@ publish = false
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
+
+[dev-dependencies]
+# a written board snapshot reads back the same
+toml = { workspace = true, features = ["display"] }
 
 [lints]
 workspace = true
