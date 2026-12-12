@@ -3,7 +3,7 @@ resolver = "3"
 members = ["vz_core", "vz_refs", "vz_stamp", "vz_links", "vz_cli", "vz_py"]
 
 [workspace.package]
-version = "0.8.0"
+version = "0.9.0"
 authors = ["Roman Isaikin <romix.lab@gmail.com>"]
 edition = "2024"
 rust-version = "1.91"
