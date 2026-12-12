@@ -1,0 +1,18 @@
+[package]
+name = "vz_diagram"
+description = "Board diagrams drawn as figures: a board snapshot, its diagram file and a view to a stylized SVG of the kit's figure classes, labels laid out outside the board"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+draw_check.workspace = true
+libm.workspace = true
+vz_core.workspace = true
+
+[lints]
+workspace = true

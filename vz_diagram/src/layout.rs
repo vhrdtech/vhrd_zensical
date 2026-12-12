@@ -1,0 +1,913 @@
+//! Where everything goes: the scale, one panel per side, captions inside their regions or outside the board on
+//! the side nearest their item, and the leaders from the captions to the items
+
+use crate::RenderError;
+use crate::geom::{Bx, P, area, box_inside, edges, ray_hit, segment_enters, segments_cross};
+use crate::scene::{Kind, SideScene, Thing};
+use crate::spread::spread;
+use crate::text::{Block, Measured, Setting, measure};
+use std::collections::{BTreeMap, BTreeSet};
+use vz_core::board::diagram::Look;
+use vz_core::board::{Mm, Side};
+use vz_core::svg_geometry::{Anchor, TextMetrics};
+
+/// The figure's width at most, in pixels: the kit's figure width
+pub const WIDTH_MAX: f64 = 680.0;
+/// Pixels per millimetre at most: a small board is not blown up
+pub const SCALE_MAX: f64 = 12.0;
+/// Pixels per millimetre at least: below it the board is too small to read
+pub const SCALE_MIN: f64 = 1.0;
+/// Room around the drawing
+const MARGIN: f64 = 8.0;
+/// Room between the panels of two sides
+const PANEL_GAP: f64 = 24.0;
+/// Room between the board and the captions beside it
+const GAP: f64 = 16.0;
+/// Room between two captions in a row or a column
+const CAPTION_GAP: f64 = 10.0;
+/// How far a column of captions reaches above and below the board at most
+const COLUMN_SLACK: f64 = 6.0;
+/// Room a caption inside a region keeps from the region's edge and from other shapes
+const CROWDED: f64 = 3.0;
+/// Step of the search for a place inside a region
+const SEARCH_STEP: f64 = 2.0;
+/// How far from a caption's ends its leader leaves it at least
+const INSET: f64 = 4.0;
+/// Room between a leader's end and its caption
+const LEADER_OFF: f64 = 3.0;
+/// How far a leader reaches into the region it names, to its dot
+const DOT_IN: f64 = 5.0;
+/// Room between a side's title and what is under it
+const TITLE_GAP: f64 = 8.0;
+
+/// A side of the board a caption sits beside
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Edge {
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+impl Edge {
+    const ALL: [Self; 4] = [Self::Top, Self::Bottom, Self::Left, Self::Right];
+
+    /// A point in the edge's own frame: `x` runs along the edge, `y` into the board from the captions
+    fn local(self, p: P) -> P {
+        match self {
+            Self::Top => p,
+            Self::Bottom => P::new(p.x, -p.y),
+            Self::Left => P::new(p.y, p.x),
+            Self::Right => P::new(p.y, -p.x),
+        }
+    }
+
+    /// A point of the edge's frame on the figure
+    fn global(self, q: P) -> P {
+        match self {
+            Self::Top => q,
+            Self::Bottom => P::new(q.x, -q.y),
+            Self::Left => P::new(q.y, q.x),
+            Self::Right => P::new(-q.y, q.x),
+        }
+    }
+
+    fn local_box(self, b: Bx) -> Bx {
+        Bx::around(b.corners().map(|c| self.local(c))).unwrap_or(b)
+    }
+
+    fn global_box(self, b: Bx) -> Bx {
+        Bx::around(b.corners().map(|c| self.global(c))).unwrap_or(b)
+    }
+
+    /// A caption's size along the edge and across it
+    fn size(self, m: &Measured) -> (f64, f64) {
+        match self {
+            Self::Top | Self::Bottom => (m.width, m.height),
+            Self::Left | Self::Right => (m.height, m.width),
+        }
+    }
+
+    fn anchor(self) -> Anchor {
+        match self {
+            Self::Top | Self::Bottom => Anchor::Middle,
+            Self::Left => Anchor::End,
+            Self::Right => Anchor::Start,
+        }
+    }
+
+    fn is_row(self) -> bool {
+        matches!(self, Self::Top | Self::Bottom)
+    }
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Top => "top",
+            Self::Bottom => "bottom",
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+}
+
+/// From millimetres of a side's scene to pixels of the figure
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Map {
+    pub(crate) scale: f64,
+    mm0: P,
+    px0: P,
+}
+
+impl Map {
+    /// A point on a half pixel, where a one-pixel line is sharp
+    pub(crate) fn p(&self, p: P) -> P {
+        P::new(
+            half(self.px0.x + (p.x - self.mm0.x) * self.scale),
+            half(self.px0.y + (p.y - self.mm0.y) * self.scale),
+        )
+    }
+
+    pub(crate) fn bx(&self, b: Bx) -> Bx {
+        Bx::around([self.p(P::new(b.x0, b.y0)), self.p(P::new(b.x1, b.y1))]).unwrap_or(b)
+    }
+
+    /// A length on the board in pixels
+    pub(crate) fn len(&self, length: Mm) -> f64 {
+        length.0 * self.scale
+    }
+}
+
+/// The nearest half pixel
+pub(crate) fn half(v: f64) -> f64 {
+    v.floor() + 0.5
+}
+
+/// A caption beside the board and its leader
+#[derive(Clone, Debug)]
+pub(crate) struct Callout {
+    pub(crate) block: Block,
+    /// From the caption to the item, two or three points
+    pub(crate) leader: Vec<P>,
+    /// The dot a leader into a region ends on
+    pub(crate) dot: Option<P>,
+}
+
+/// One side of the board laid out
+#[derive(Clone, Debug)]
+pub(crate) struct Panel {
+    pub(crate) scene: SideScene,
+    pub(crate) map: Map,
+    /// Captions inside their regions, by thing
+    pub(crate) inner: Vec<(usize, Block)>,
+    pub(crate) outer: Vec<Callout>,
+    /// Its title, when the figure shows two sides
+    pub(crate) title: Option<Block>,
+}
+
+impl Panel {
+    /// The board and the items, in pixels
+    pub(crate) fn content(&self) -> Bx {
+        self.map.bx(self.scene.content())
+    }
+
+    /// Everything drawn, in pixels
+    fn extent(&self) -> Bx {
+        let mut out = self.content();
+        for (_, b) in &self.inner {
+            out = out.union(b.bx);
+        }
+        for c in &self.outer {
+            out = out.union(c.block.bx);
+            if let Some(b) = Bx::around(c.leader.iter().copied()) {
+                out = out.union(b);
+            }
+        }
+        if let Some(t) = &self.title {
+            out = out.union(t.bx);
+        }
+        out
+    }
+
+    fn shift(&mut self, dy: f64) {
+        let d = P::new(0.0, dy);
+        self.map.px0.y += dy;
+        for (_, b) in &mut self.inner {
+            *b = b.shifted(d);
+        }
+        for c in &mut self.outer {
+            c.block = c.block.shifted(d);
+            for p in &mut c.leader {
+                p.y += dy;
+            }
+            if let Some(p) = &mut c.dot {
+                p.y += dy;
+            }
+        }
+        if let Some(t) = &mut self.title {
+            *t = t.shifted(d);
+        }
+    }
+}
+
+/// The whole figure laid out
+#[derive(Clone, Debug)]
+pub(crate) struct Layout {
+    pub(crate) panels: Vec<Panel>,
+    pub(crate) width: f64,
+    pub(crate) height: f64,
+}
+
+/// A caption of a thing in a panel: (panel, thing)
+type Key = (usize, usize);
+
+/// What one attempt at a layout found
+enum Attempt {
+    Done(Layout),
+    /// A region's caption does not fit inside it
+    Outside(Key),
+    /// A caption moves to another edge
+    Move(Key, Edge),
+}
+
+/// What the attempts so far decided
+#[derive(Default)]
+struct Decided {
+    outside: BTreeSet<Key>,
+    moved: BTreeMap<Key, Edge>,
+}
+
+/// Lays out the scenes, one panel each, side by side
+pub(crate) fn lay_out(
+    scenes: &[SideScene],
+    metrics: &dyn TextMetrics,
+    titles: &[&str],
+) -> Result<Layout, RenderError> {
+    let mut decided = Decided::default();
+    // a side gets its title when there are two, or when it is the bottom: the reader must know it is mirrored
+    let titled = scenes.len() > 1 || scenes.iter().any(|s| s.side == Side::Back);
+    let titles: &[&str] = if titled { titles } else { &[] };
+    let title_widths: Vec<f64> = if titled {
+        titles
+            .iter()
+            .map(|t| measure(&title_caption(t), Setting::Title, metrics).width)
+            .collect()
+    } else {
+        vec![0.0; scenes.len()]
+    };
+    let rounds = 4 + 2 * scenes.iter().map(|s| s.things.len()).sum::<usize>();
+    for _ in 0..rounds {
+        match attempt(scenes, metrics, &title_widths, &decided)? {
+            Attempt::Done(mut layout) => {
+                finish(&mut layout, metrics, titles);
+                return Ok(layout);
+            }
+            Attempt::Outside(key) => {
+                decided.outside.insert(key);
+            }
+            Attempt::Move(key, edge) => {
+                decided.moved.insert(key, edge);
+            }
+        }
+    }
+    unreachable!(
+        "each attempt decides one more caption, and there are fewer than `rounds` to decide"
+    )
+}
+
+/// The edge of box `c` nearest to `p`; on a tie the first of [`Edge::ALL`]
+fn nearest(c: Bx, p: P, among: &[Edge]) -> Edge {
+    let distance = |e: Edge| match e {
+        Edge::Top => p.y - c.y0,
+        Edge::Bottom => c.y1 - p.y,
+        Edge::Left => p.x - c.x0,
+        Edge::Right => c.x1 - p.x,
+    };
+    among
+        .iter()
+        .copied()
+        .min_by(|a, b| distance(*a).total_cmp(&distance(*b)))
+        .unwrap_or(Edge::Top)
+}
+
+/// A caption to place beside the board
+struct Outer {
+    thing: usize,
+    edge: Edge,
+    measured: Measured,
+}
+
+/// The captions of one panel that go beside the board, each on its edge
+fn outers(p: usize, scene: &SideScene, metrics: &dyn TextMetrics, decided: &Decided) -> Vec<Outer> {
+    let content = scene.content();
+    scene
+        .things
+        .iter()
+        .enumerate()
+        .filter(|(i, t)| {
+            t.caption.is_some() && (!t.is_region() || decided.outside.contains(&(p, *i)))
+        })
+        .filter_map(|(i, t)| {
+            let caption = t.caption.as_ref()?;
+            let edge = decided
+                .moved
+                .get(&(p, i))
+                .copied()
+                .unwrap_or_else(|| nearest(content, t.bounds().centre(), &Edge::ALL));
+            Some(Outer {
+                thing: i,
+                edge,
+                measured: measure(caption, Setting::Outer, metrics),
+            })
+        })
+        .collect()
+}
+
+/// The width a column of captions takes beside the board, its gap included
+fn gutter(outers: &[Outer], edge: Edge) -> f64 {
+    outers
+        .iter()
+        .filter(|o| o.edge == edge)
+        .map(|o| o.measured.width + GAP)
+        .fold(0.0, f64::max)
+}
+
+/// A side's title as a caption
+fn title_caption(title: &str) -> crate::scene::Caption {
+    crate::scene::Caption {
+        text: title.to_owned(),
+        note: None,
+    }
+}
+
+/// How one panel spreads across the figure: its captions' columns, its board's width and its title's
+struct Span {
+    left: f64,
+    right: f64,
+    board: Mm,
+    title: f64,
+}
+
+impl Span {
+    /// Room added left and right so the title, centred over the board, stays inside the panel
+    fn pads(&self, scale: f64) -> (f64, f64) {
+        let half_board = self.board.0 * scale / 2.0;
+        (
+            (self.title / 2.0 - self.left - half_board).max(0.0),
+            (self.title / 2.0 - self.right - half_board).max(0.0),
+        )
+    }
+
+    fn width(&self, scale: f64) -> f64 {
+        let (a, b) = self.pads(scale);
+        a + self.left + self.board.0 * scale + self.right + b
+    }
+}
+
+/// Halvings of the search for the scale
+const SCALE_STEPS: usize = 48;
+
+/// The largest scale up to [`SCALE_MAX`] at which the panels fit [`WIDTH_MAX`]; a figure's width grows with it
+fn fit(spans: &[Span]) -> f64 {
+    let fixed = 2.0 * MARGIN + PANEL_GAP * spans.len().saturating_sub(1) as f64;
+    let width = |s: f64| fixed + spans.iter().map(|p| p.width(s)).sum::<f64>();
+    if width(SCALE_MAX) <= WIDTH_MAX {
+        return SCALE_MAX;
+    }
+    let (mut lo, mut hi) = (0.0, SCALE_MAX);
+    for _ in 0..SCALE_STEPS {
+        let mid = f64::midpoint(lo, hi);
+        if width(mid) <= WIDTH_MAX {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    lo
+}
+
+fn attempt(
+    scenes: &[SideScene],
+    metrics: &dyn TextMetrics,
+    title_widths: &[f64],
+    decided: &Decided,
+) -> Result<Attempt, RenderError> {
+    let outers: Vec<Vec<Outer>> = scenes
+        .iter()
+        .enumerate()
+        .map(|(p, s)| outers(p, s, metrics, decided))
+        .collect();
+    let widths: Vec<Span> = outers
+        .iter()
+        .zip(scenes)
+        .zip(title_widths)
+        .map(|((o, s), t)| Span {
+            left: gutter(o, Edge::Left),
+            right: gutter(o, Edge::Right),
+            board: Mm(s.content().width()),
+            title: *t,
+        })
+        .collect();
+    let scale = fit(&widths);
+    if scale < SCALE_MIN {
+        return widest_side_caption(&outers, decided).ok_or(RenderError::TooWide { scale });
+    }
+    let mut panels = Vec::new();
+    let mut spans = Vec::new();
+    let mut x = MARGIN;
+    for (scene, span) in scenes.iter().zip(&widths) {
+        let content = scene.content();
+        let (pad, _) = span.pads(scale);
+        let map = Map {
+            scale,
+            mm0: P::new(content.x0, content.y0),
+            px0: P::new((x + pad + span.left).round(), 0.0),
+        };
+        let end = x + span.width(scale);
+        spans.push((x - PANEL_GAP / 2.0, end + PANEL_GAP / 2.0));
+        x = end + PANEL_GAP;
+        panels.push(Panel {
+            scene: scene.clone(),
+            map,
+            inner: Vec::new(),
+            outer: Vec::new(),
+            title: None,
+        });
+    }
+    let width = (x - PANEL_GAP + MARGIN).ceil();
+    if let Some(first) = spans.first_mut() {
+        first.0 = MARGIN;
+    }
+    if let Some(last) = spans.last_mut() {
+        last.1 = width - MARGIN;
+    }
+    for (p, panel) in panels.iter_mut().enumerate() {
+        let lanes = lanes(panel, &outers[p]);
+        if let Some(key) = place_inner(p, panel, metrics, decided, &lanes) {
+            return Ok(Attempt::Outside(key));
+        }
+        for edge in Edge::ALL {
+            let group: Vec<&Outer> = outers[p].iter().filter(|o| o.edge == edge).collect();
+            match place_edge(panel, edge, &group, spans[p]) {
+                Ok(callouts) => panel.outer.extend(callouts),
+                Err(thing) => return move_caption(p, panel, thing, edge, decided),
+            }
+        }
+    }
+    Ok(Attempt::Done(Layout {
+        panels,
+        width,
+        height: 0.0,
+    }))
+}
+
+/// The widest caption of a left or right column not yet moved, moved to the top or the bottom
+fn widest_side_caption(outers: &[Vec<Outer>], decided: &Decided) -> Option<Attempt> {
+    outers
+        .iter()
+        .enumerate()
+        .flat_map(|(p, os)| os.iter().map(move |o| (p, o)))
+        .filter(|(p, o)| !o.edge.is_row() && !decided.moved.contains_key(&(*p, o.thing)))
+        .max_by(|a, b| a.1.measured.width.total_cmp(&b.1.measured.width))
+        .map(|(p, o)| Attempt::Move((p, o.thing), Edge::Top))
+}
+
+/// The caption of `thing`, which does not fit on `edge`, moved to the nearest edge across from it
+fn move_caption(
+    p: usize,
+    panel: &Panel,
+    thing: usize,
+    edge: Edge,
+    decided: &Decided,
+) -> Result<Attempt, RenderError> {
+    if decided.moved.contains_key(&(p, thing)) {
+        return Err(RenderError::Crowded {
+            side: panel.scene.side,
+            edge: edge.name(),
+        });
+    }
+    let across: &[Edge] = if edge.is_row() {
+        &[Edge::Left, Edge::Right]
+    } else {
+        &[Edge::Top, Edge::Bottom]
+    };
+    let t = &panel.scene.things[thing];
+    let to = nearest(panel.scene.content(), t.bounds().centre(), across);
+    Ok(Attempt::Move((p, thing), to))
+}
+
+/// The lanes the leaders of a panel's outer captions take: from each item straight out to the board's edge on its
+/// caption's side, as wide as the item
+fn lanes(panel: &Panel, outers: &[Outer]) -> Vec<Bx> {
+    let content = panel.content();
+    outers
+        .iter()
+        .filter(|o| !panel.scene.things[o.thing].is_region())
+        .map(|o| {
+            let b = panel.map.bx(panel.scene.things[o.thing].bounds());
+            match o.edge {
+                Edge::Top => Bx::new(b.x0, content.y0, b.x1, b.y0),
+                Edge::Bottom => Bx::new(b.x0, b.y1, b.x1, content.y1),
+                Edge::Left => Bx::new(content.x0, b.y0, b.x0, b.y1),
+                Edge::Right => Bx::new(b.x1, b.y0, content.x1, b.y1),
+            }
+        })
+        .collect()
+}
+
+/// Places the captions of a panel's regions inside them, clear of the leaders' `lanes`; the first that does not
+/// fit is returned
+fn place_inner(
+    p: usize,
+    panel: &mut Panel,
+    metrics: &dyn TextMetrics,
+    decided: &Decided,
+    lanes: &[Bx],
+) -> Option<Key> {
+    let map = panel.map;
+    let mut taken: Vec<Bx> = Vec::new();
+    for (i, thing) in panel.scene.things.iter().enumerate() {
+        let Some(caption) = &thing.caption else {
+            continue;
+        };
+        if !thing.is_region() || decided.outside.contains(&(p, i)) {
+            continue;
+        }
+        let (boxes, segments) = obstacles(&panel.scene, &map, i);
+        let full = measure(caption, Setting::Inner, metrics);
+        let tries = [Some(full.clone()), full.bare(metrics)];
+        let polygons = region_polygons(thing, &map);
+        let found = tries.iter().flatten().find_map(|m| {
+            polygons.iter().find_map(|poly| {
+                let all: Vec<Bx> = boxes.iter().chain(&taken).chain(lanes).copied().collect();
+                spot(poly, m, &all, &segments)
+                    .map(|bx| m.set(bx, Anchor::Middle, thing.look == Look::Highlight))
+            })
+        });
+        let Some(block) = found else {
+            return Some((p, i));
+        };
+        taken.push(block.bx);
+        panel.inner.push((i, block));
+    }
+    None
+}
+
+/// A region's polygons in pixels, largest first
+fn region_polygons(thing: &Thing, map: &Map) -> Vec<Vec<P>> {
+    let mut polygons: Vec<Vec<P>> = match &thing.kind {
+        Kind::Block { polygons, .. } | Kind::Room { polygons } => polygons
+            .iter()
+            .map(|poly| poly.iter().map(|q| map.p(*q)).collect())
+            .collect(),
+        Kind::Part { .. } | Kind::Connector { .. } => Vec::new(),
+    };
+    polygons.sort_by(|a, b| area(b).total_cmp(&area(a)));
+    polygons
+}
+
+/// What a caption inside region `own` keeps clear of: the boxes of parts and holes, and the edges of other regions
+fn obstacles(scene: &SideScene, map: &Map, own: usize) -> (Vec<Bx>, Vec<(P, P)>) {
+    let mut boxes = Vec::new();
+    let mut segments = Vec::new();
+    for (i, t) in scene.things.iter().enumerate() {
+        if i == own {
+            continue;
+        }
+        match &t.kind {
+            Kind::Block { polygons, .. } | Kind::Room { polygons } => {
+                for poly in polygons {
+                    let poly: Vec<P> = poly.iter().map(|q| map.p(*q)).collect();
+                    segments.extend(edges(&poly));
+                }
+            }
+            Kind::Part { body } | Kind::Connector { body, .. } => boxes.push(map.bx(*body)),
+        }
+    }
+    boxes.extend(
+        scene
+            .holes
+            .iter()
+            .map(|(at, r)| map.bx(Bx::new(at.x - r, at.y - r, at.x + r, at.y + r))),
+    );
+    (boxes, segments)
+}
+
+/// The best box for a caption inside a polygon: clear of its edges and of the obstacles, nearest its middle
+fn spot(poly: &[P], m: &Measured, boxes: &[Bx], segments: &[(P, P)]) -> Option<Bx> {
+    let bounds = Bx::around(poly.iter().copied())?;
+    let centre = bounds.centre();
+    let (w, h) = (m.width, m.height);
+    let fits = |bx: Bx| {
+        let room = bx.grown(CROWDED);
+        box_inside(room, poly)
+            && !boxes.iter().any(|b| b.overlaps(room))
+            && !segments.iter().any(|(a, b)| segment_enters(*a, *b, room))
+    };
+    let steps = |len: f64| ((len / SEARCH_STEP).floor() as usize).min(2_000);
+    let mut best: Option<(f64, Bx)> = None;
+    for j in 0..=steps(bounds.height() - h) {
+        for i in 0..=steps(bounds.width() - w) {
+            let x0 = bounds.x0 + i as f64 * SEARCH_STEP;
+            let y0 = bounds.y0 + j as f64 * SEARCH_STEP;
+            let bx = Bx::new(x0, y0, x0 + w, y0 + h);
+            let d = bx.centre().distance(centre);
+            if best.is_none_or(|(bd, _)| d < bd) && fits(bx) {
+                best = Some((d, bx));
+            }
+        }
+    }
+    best.map(|(_, bx)| bx)
+}
+
+/// Places the captions of one edge, sorted along it, with leaders that never cross; a caption that does not fit is
+/// returned by its thing
+fn place_edge(
+    panel: &Panel,
+    edge: Edge,
+    group: &[&Outer],
+    span: (f64, f64),
+) -> Result<Vec<Callout>, usize> {
+    if group.is_empty() {
+        return Ok(Vec::new());
+    }
+    let content = edge.local_box(panel.content());
+    let (lo, hi) = if edge.is_row() {
+        (span.0, span.1)
+    } else {
+        (content.x0 - COLUMN_SLACK, content.x1 + COLUMN_SLACK)
+    };
+    let items: Vec<Bx> = group
+        .iter()
+        .map(|o| edge.local_box(panel.map.bx(panel.scene.things[o.thing].bounds())))
+        .collect();
+    let reach = group
+        .iter()
+        .map(|o| edge.size(&o.measured).1)
+        .fold(0.0, f64::max);
+    let mut order: Vec<usize> = (0..group.len()).collect();
+    order.sort_by(|a, b| {
+        items[*a]
+            .centre()
+            .x
+            .total_cmp(&items[*b].centre().x)
+            .then(group[*a].thing.cmp(&group[*b].thing))
+    });
+    let routes = |order: &[usize]| -> Result<Vec<Callout>, usize> {
+        let sizes: Vec<f64> = order
+            .iter()
+            .map(|&k| edge.size(&group[k].measured).0)
+            .collect();
+        let wants: Vec<f64> = order.iter().map(|&k| items[k].centre().x).collect();
+        let Some(at) = spread(&wants, &sizes, CAPTION_GAP, (lo, hi)) else {
+            // the caption nearest an end of the row leaves first
+            let mid = f64::midpoint(lo, hi);
+            let k = order.iter().copied().max_by(|a, b| {
+                (items[*a].centre().x - mid)
+                    .abs()
+                    .total_cmp(&(items[*b].centre().x - mid).abs())
+            });
+            return Err(k.map_or(group[0].thing, |k| group[k].thing));
+        };
+        Ok(order
+            .iter()
+            .zip(at)
+            .map(|(&k, a)| callout(panel, edge, group[k], content, a, reach))
+            .collect())
+    };
+    let mut best = routes(&order)?;
+    for _ in 0..group.len() * group.len() {
+        let Some((i, j)) = crossing(&best) else { break };
+        let mut swapped = order.clone();
+        swapped.swap(i, j);
+        match routes(&swapped) {
+            Ok(r) => {
+                order = swapped;
+                best = r;
+            }
+            Err(_) => break,
+        }
+    }
+    Ok(best)
+}
+
+/// The first pair of callouts, by their place in the row, whose leaders cross
+fn crossing(callouts: &[Callout]) -> Option<(usize, usize)> {
+    for i in 0..callouts.len() {
+        for j in i + 1..callouts.len() {
+            if leaders_cross(&callouts[i].leader, &callouts[j].leader) {
+                return Some((i, j));
+            }
+        }
+    }
+    None
+}
+
+/// Whether two leaders cross
+pub(crate) fn leaders_cross(a: &[P], b: &[P]) -> bool {
+    a.windows(2)
+        .any(|s| b.windows(2).any(|t| segments_cross(s[0], s[1], t[0], t[1])))
+}
+
+/// One caption on `edge` centred at `along`, with its leader; captions above the board hang from one line,
+/// `reach` above the row, so their first lines line up
+fn callout(panel: &Panel, edge: Edge, o: &Outer, content: Bx, along: f64, reach: f64) -> Callout {
+    let (size, depth) = edge.size(&o.measured);
+    let row = content.y0 - GAP;
+    let top = if edge == Edge::Top {
+        row - reach
+    } else {
+        row - depth
+    };
+    let local = Bx::new(along - size / 2.0, top, along + size / 2.0, top + depth);
+    let global = edge.global_box(local);
+    let block = o.measured.set(
+        global,
+        edge.anchor(),
+        panel.scene.things[o.thing].look == Look::Highlight,
+    );
+    let thing = &panel.scene.things[o.thing];
+    let outline: Vec<P> = thing
+        .outline()
+        .iter()
+        .map(|q| edge.local(panel.map.p(*q)))
+        .collect();
+    let hard: Vec<Bx> = panel
+        .inner
+        .iter()
+        .map(|(_, b)| edge.local_box(b.bx.grown(2.0)))
+        .collect();
+    let soft: Vec<Bx> = panel
+        .scene
+        .things
+        .iter()
+        .enumerate()
+        .filter(|(i, t)| *i != o.thing && !t.is_region())
+        .map(|(_, t)| edge.local_box(panel.map.bx(t.bounds())))
+        .collect();
+    let route = Route {
+        label: local,
+        outline: &outline,
+        hard: &hard,
+        soft: &soft,
+    };
+    let mut leader: Vec<P> = route
+        .best()
+        .iter()
+        .map(|q| edge.global(*q))
+        .map(|q| P::new(half(q.x), half(q.y)))
+        .collect();
+    let dot = match leader.as_mut_slice() {
+        [.., a, b] if thing.is_region() => {
+            let d = a.distance(*b).max(1e-9);
+            *b = P::new(
+                half(b.x + (b.x - a.x) / d * DOT_IN),
+                half(b.y + (b.y - a.y) / d * DOT_IN),
+            );
+            Some(*b)
+        }
+        _ => None,
+    };
+    Callout { block, leader, dot }
+}
+
+/// The search for a leader, in an edge's frame: from below the caption to the item's outline
+struct Route<'a> {
+    label: Bx,
+    outline: &'a [P],
+    /// Captions a leader never runs through
+    hard: &'a [Bx],
+    /// Other items a leader keeps off where it can
+    soft: &'a [Bx],
+}
+
+/// How bad a leader is: hard hits, soft hits, length off the straight way
+type Score = (usize, usize, f64);
+
+impl Route<'_> {
+    fn score(&self, path: &[P]) -> (usize, usize) {
+        let hits = |boxes: &[Bx]| {
+            boxes
+                .iter()
+                .filter(|b| path.windows(2).any(|s| segment_enters(s[0], s[1], **b)))
+                .count()
+        };
+        (hits(self.hard), hits(self.soft))
+    }
+
+    /// The best leader, from the caption to the item
+    fn best(&self) -> Vec<P> {
+        let item = Bx::around(self.outline.iter().copied()).unwrap_or(self.label);
+        let mut best: Option<(Score, Vec<P>)> = None;
+        let mut consider = |path: Vec<P>, off: f64, me: &Self| {
+            let (hard, soft) = me.score(&path);
+            let score = (hard, soft, off);
+            let better = best.as_ref().is_none_or(|(s, _)| {
+                (score.0, score.1)
+                    .cmp(&(s.0, s.1))
+                    .then(score.2.total_cmp(&s.2))
+                    .is_lt()
+            });
+            if better {
+                best = Some((score, path));
+            }
+        };
+        let from_y = self.label.y1 + LEADER_OFF;
+        let lo = (self.label.x0 + INSET).max(item.x0 + 1.0);
+        let hi = (self.label.x1 - INSET).min(item.x1 - 1.0);
+        if lo <= hi {
+            for t in candidates(lo, hi, item.centre().x, self.hard, self.soft, |b| {
+                (b.x0, b.x1)
+            }) {
+                let from = P::new(t, from_y);
+                if let Some(end) = ray_hit(from, P::new(0.0, 1.0), self.outline) {
+                    consider(vec![from, end], (t - item.centre().x).abs(), self);
+                }
+            }
+        } else {
+            let right = self.label.x0 >= item.x1;
+            let t = if right {
+                self.label.x0 + INSET
+            } else {
+                self.label.x1 - INSET
+            };
+            let dir = P::new(if right { -1.0 } else { 1.0 }, 0.0);
+            let (u0, u1) = (item.y0 + 1.0, item.y1 - 1.0);
+            for u in candidates(u0, u1.max(u0), u0, self.hard, self.soft, |b| (b.y0, b.y1)) {
+                let bend = P::new(t, u);
+                if let Some(end) = ray_hit(bend, dir, self.outline) {
+                    consider(vec![P::new(t, from_y), bend, end], u - u0, self);
+                }
+            }
+        }
+        best.map_or_else(
+            || {
+                let c = item.centre();
+                vec![P::new(c.x, from_y), P::new(c.x, item.y0)]
+            },
+            |(_, p)| p,
+        )
+    }
+}
+
+/// Where along `lo..=hi` a leader may run: the ends, the point nearest `want`, and beside each obstacle
+fn candidates(
+    lo: f64,
+    hi: f64,
+    want: f64,
+    hard: &[Bx],
+    soft: &[Bx],
+    span: impl Fn(&Bx) -> (f64, f64),
+) -> Vec<f64> {
+    let mut out = vec![want.clamp(lo, hi), lo, hi];
+    for b in hard.iter().chain(soft) {
+        let (a, z) = span(b);
+        out.extend([a - 2.0, z + 2.0]);
+    }
+    out.retain(|t| (lo..=hi).contains(t));
+    out.iter()
+        .map(|t| half(*t))
+        .filter(|t| (lo - 0.5..=hi + 0.5).contains(t))
+        .collect()
+}
+
+/// The panels' titles, when they have any, then the drawing moved into a viewBox of its own size
+fn finish(layout: &mut Layout, metrics: &dyn TextMetrics, titles: &[&str]) {
+    if !titles.is_empty() {
+        let top = layout
+            .panels
+            .iter()
+            .map(|p| p.extent().y0)
+            .fold(f64::INFINITY, f64::min);
+        for (panel, title) in layout.panels.iter_mut().zip(titles) {
+            let m = measure(&title_caption(title), Setting::Title, metrics);
+            let c = panel.content();
+            let x = f64::midpoint(c.x0, c.x1);
+            let bx = Bx::new(
+                x - m.width / 2.0,
+                top - TITLE_GAP - m.height,
+                x + m.width / 2.0,
+                top - TITLE_GAP,
+            );
+            panel.title = Some(m.set(bx, Anchor::Middle, false));
+        }
+    }
+    let extent = layout
+        .panels
+        .iter()
+        .map(Panel::extent)
+        .reduce(Bx::union)
+        .unwrap_or(Bx::new(0.0, 0.0, 0.0, 0.0));
+    let dy = (MARGIN - extent.y0).round();
+    for panel in &mut layout.panels {
+        panel.shift(dy);
+    }
+    layout.height = (extent.y1 + dy + MARGIN).ceil();
+}
+
+/// The titles of the sides a figure shows
+pub(crate) fn title(side: Side) -> &'static str {
+    match side {
+        Side::Front => "Top",
+        Side::Back => "Bottom, seen from below",
+    }
+}

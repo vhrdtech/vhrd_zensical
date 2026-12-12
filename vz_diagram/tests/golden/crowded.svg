@@ -1,0 +1,69 @@
+<svg class="vz-svg" viewBox="0 0 680 238" width="680" height="238" role="img" aria-label="A board" xmlns="http://www.w3.org/2000/svg">
+  <title>A board</title>
+  <desc>Top: Motor A, Motor B, Encoder A, Encoder B, CAN, Power in, Limit switches, Fan.</desc>
+  <!-- the front side -->
+  <g>
+    <path d="M14.5 52.5 L665.5 52.5 A4.6 4.6 0 0 1 671.5 58.5 L671.5 178.5 A5.23 5.23 0 0 1 665.5 184.5 L14.5 184.5 A5.23 5.23 0 0 1 8.5 178.5 L8.5 58.5 A4.6 4.6 0 0 1 14.5 52.5Z" fill-rule="evenodd" class="faint"/>
+    <path d="M14.5 52.5 L665.5 52.5 A4.6 4.6 0 0 1 671.5 58.5 L671.5 178.5 A5.23 5.23 0 0 1 665.5 184.5 L14.5 184.5 A5.23 5.23 0 0 1 8.5 178.5 L8.5 58.5 A4.6 4.6 0 0 1 14.5 52.5Z" fill-rule="evenodd" class="thin"/>
+    <rect x="27.5" y="63.5" width="67" height="17" rx="2" class="hollow"/>
+    <circle cx="35" cy="71" r="3.5" class="ink"/>
+    <circle cx="52" cy="71" r="3.5" class="ink"/>
+    <circle cx="69" cy="71" r="3.5" class="ink"/>
+    <circle cx="86" cy="71" r="3.5" class="ink"/>
+    <rect x="107.5" y="156.5" width="67" height="17" rx="2" class="hollow"/>
+    <circle cx="115" cy="164" r="3.5" class="ink"/>
+    <circle cx="132" cy="164" r="3.5" class="ink"/>
+    <circle cx="149" cy="164" r="3.5" class="ink"/>
+    <circle cx="166" cy="164" r="3.5" class="ink"/>
+    <rect x="186.5" y="63.5" width="68" height="17" rx="2" class="hollow"/>
+    <circle cx="195" cy="71" r="3.5" class="ink"/>
+    <circle cx="212" cy="71" r="3.5" class="ink"/>
+    <circle cx="228" cy="71" r="3.5" class="ink"/>
+    <circle cx="245" cy="71" r="3.5" class="ink"/>
+    <rect x="266.5" y="156.5" width="67" height="17" rx="2" class="hollow"/>
+    <circle cx="274" cy="164" r="3.5" class="ink"/>
+    <circle cx="291" cy="164" r="3.5" class="ink"/>
+    <circle cx="308" cy="164" r="3.5" class="ink"/>
+    <circle cx="325" cy="164" r="3.5" class="ink"/>
+    <rect x="346.5" y="63.5" width="67" height="17" rx="2" class="hollow"/>
+    <circle cx="354" cy="71" r="3.5" class="ink"/>
+    <circle cx="371" cy="71" r="3.5" class="ink"/>
+    <circle cx="388" cy="71" r="3.5" class="ink"/>
+    <circle cx="405" cy="71" r="3.5" class="ink"/>
+    <rect x="425.5" y="156.5" width="68" height="17" rx="2" class="hollow"/>
+    <circle cx="434" cy="164" r="3.5" class="ink"/>
+    <circle cx="451" cy="164" r="3.5" class="ink"/>
+    <circle cx="467" cy="164" r="3.5" class="ink"/>
+    <circle cx="484" cy="164" r="3.5" class="ink"/>
+    <rect x="505.5" y="63.5" width="67" height="17" rx="2" class="hollow"/>
+    <circle cx="513" cy="71" r="3.5" class="ink"/>
+    <circle cx="530" cy="71" r="3.5" class="ink"/>
+    <circle cx="547" cy="71" r="3.5" class="ink"/>
+    <circle cx="564" cy="71" r="3.5" class="ink"/>
+    <rect x="585.5" y="156.5" width="67" height="17" rx="2" class="hollow"/>
+    <circle cx="593" cy="164" r="3.5" class="ink"/>
+    <circle cx="610" cy="164" r="3.5" class="ink"/>
+    <circle cx="627" cy="164" r="3.5" class="ink"/>
+    <circle cx="644" cy="164" r="3.5" class="ink"/>
+    <path d="M61.5 39.5 L61.5 63.5" class="thin"/>
+    <text x="61" y="18.2" text-anchor="middle" class="strong">Motor A</text>
+    <text x="61" y="34.2" text-anchor="middle" class="small soft">phase U, V, W</text>
+    <path d="M220.5 23.5 L220.5 63.5" class="thin"/>
+    <text x="220.5" y="18.2" text-anchor="middle" class="strong">Encoder A</text>
+    <path d="M380.5 39.5 L380.5 63.5" class="thin"/>
+    <text x="380" y="18.2" text-anchor="middle" class="strong">CAN</text>
+    <text x="380" y="34.2" text-anchor="middle" class="small soft">to the bus</text>
+    <path d="M539.5 23.5 L539.5 63.5" class="thin"/>
+    <text x="539" y="18.2" text-anchor="middle" class="strong">Limit switches</text>
+    <path d="M141.5 197.5 L141.5 173.5" class="thin"/>
+    <text x="141" y="210.9" text-anchor="middle" class="strong">Motor B</text>
+    <text x="141" y="226.9" text-anchor="middle" class="small soft">phase U, V, W</text>
+    <path d="M300.5 197.5 L300.5 173.5" class="thin"/>
+    <text x="300" y="210.9" text-anchor="middle" class="strong">Encoder B</text>
+    <path d="M459.5 197.5 L459.5 173.5" class="thin"/>
+    <text x="459.5" y="210.9" text-anchor="middle" class="strong">Power in</text>
+    <text x="459.5" y="226.9" text-anchor="middle" class="small soft">12 to 48 V</text>
+    <path d="M619.5 197.5 L619.5 173.5" class="thin"/>
+    <text x="619" y="210.9" text-anchor="middle" class="strong">Fan</text>
+  </g>
+</svg>

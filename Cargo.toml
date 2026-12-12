@@ -7,6 +7,7 @@ members = [
   "vz_links",
   "vz_figures",
   "vz_board",
+  "vz_diagram",
   "vz_cli",
   "vz_py",
 ]
@@ -24,8 +25,8 @@ repository = "https://github.com/vhrdtech/vhrd_zensical"
 # Cargo.lock fixes the commit
 erc_kicad = { git = "https://github.com/romixlab/better_erc", default-features = false }
 erc_model = { git = "https://github.com/romixlab/better_erc", default-features = false }
-# vz_figures's layout rules: drawing geometry, pair sweeps and near-miss alignment, shared with better_erc's DRAW
-# checks (pure Rust), from the same commit as erc_kicad
+# vz_figures's layout rules and vz_diagram's own layout: drawing geometry, pair sweeps, segment crossings and
+# near-miss alignment, shared with better_erc's DRAW checks (pure Rust), from the same commit as erc_kicad
 draw_check = { git = "https://github.com/romixlab/better_erc", default-features = false }
 # vz_refs's workspace loader: `cargo metadata --no-deps`, parsed from cargo's output
 cargo_metadata = { version = "0.23", default-features = false }
@@ -81,6 +82,8 @@ toml = { version = "1", default-features = false, features = [
 ] }
 # `vz font-tables` reads the advances of the book fonts, variable ones at a weight (pure Rust)
 skrifa = { version = "0.49", default-features = false, features = ["std"] }
+# vz_diagram: sine, cosine and arctangent the same on every platform, so a figure is the same SVG everywhere (pure Rust)
+libm = { version = "0.2", default-features = false }
 # the generic CLI parts (vhrd_cli: --version, completion, --color and the error line), on its default branch;
 # Cargo.lock fixes the commit
 vc_build = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
