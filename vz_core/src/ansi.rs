@@ -81,35 +81,51 @@ impl Style {
         });
         while let Some(code) = codes.next() {
             let code = code?;
-            match code {
-                0 => *self = Self::default(),
-                1 => self.bold = true,
-                2 => self.faint = true,
-                3 => self.italic = true,
-                4 => self.underline = true,
-                9 => self.strike = true,
-                22 => (self.bold, self.faint) = (false, false),
-                23 => self.italic = false,
-                24 => self.underline = false,
-                29 => self.strike = false,
-                30..=37 => self.fg = Some(colour(code - 30)),
-                39 => self.fg = None,
-                40..=47 => self.bg = Some(colour(code - 40)),
-                49 => self.bg = None,
-                90..=97 => self.fg = Some(colour(code - 90 + 8)),
-                100..=107 => self.bg = Some(colour(code - 100 + 8)),
-                38 | 48 => {
-                    let c = extended(&mut codes)?;
-                    if code == 38 {
-                        self.fg = Some(c);
-                    } else {
-                        self.bg = Some(c);
-                    }
-                }
-                code => return Err(Why::Attribute(code)),
+            if self.attribute(code) || self.basic_colour(code) {
+                continue;
             }
+            let side = match code {
+                38 => &mut self.fg,
+                48 => &mut self.bg,
+                code => return Err(Why::Attribute(code)),
+            };
+            *side = Some(extended(&mut codes)?);
         }
         Ok(())
+    }
+}
+
+impl Style {
+    /// Applies the reset or text attribute `code`; false when `code` is none
+    fn attribute(&mut self, code: u16) -> bool {
+        match code {
+            0 => *self = Self::default(),
+            1 => self.bold = true,
+            2 => self.faint = true,
+            3 => self.italic = true,
+            4 => self.underline = true,
+            9 => self.strike = true,
+            22 => (self.bold, self.faint) = (false, false),
+            23 => self.italic = false,
+            24 => self.underline = false,
+            29 => self.strike = false,
+            _ => return false,
+        }
+        true
+    }
+
+    /// Applies the colour `code` of the 8 basic or 8 bright colours, or a default; false when `code` is none
+    fn basic_colour(&mut self, code: u16) -> bool {
+        match code {
+            30..=37 => self.fg = Some(colour(code - 30)),
+            39 => self.fg = None,
+            40..=47 => self.bg = Some(colour(code - 40)),
+            49 => self.bg = None,
+            90..=97 => self.fg = Some(colour(code - 90 + 8)),
+            100..=107 => self.bg = Some(colour(code - 100 + 8)),
+            _ => return false,
+        }
+        true
     }
 }
 
