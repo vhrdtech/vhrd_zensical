@@ -7,6 +7,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Added
 
 - Board diagram formats in `vz_core::board`: snapshot, diagram file, `/// board` page block with a `fig:` label, view selection (BOARD-1).
+- `vz board pull` writes a board snapshot from a KiCad 8, 9 or 10 board; `--check` compares its hash (BOARD-2).
+- `Snapshot::to_toml` writes a board snapshot in one canonical layout; snapshot lengths count from the board's place origin (BOARD-1).
 - `vz_core::svg_geometry` reads the box of each shape and text of an SVG; what it cannot measure is listed (FRAME-5).
 - Advance tables of IBM Plex, Inter and Roboto measure figure text; `theme.font.text` picks one; `vz font-tables` (FRAME-6).
 - `vz check` fails a figure whose texts overlap or sit side by side closer than 1 px (FRAME-7).
@@ -15,6 +17,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - `vz check` fails like items of a figure 1 to 4 px off one row or column (FRAME-10).
 - `vz check` fails a text within 3 px of its box's side or 1 px of top or bottom (FRAME-11).
 - `[figure_layout_waivers]` in `book_checks.toml` keeps a layout finding by its fingerprint; unused waivers fail (FRAME-7).
+
+### Changed
+
+- Building the kit needs Rust 1.92 (was 1.91), as better_erc's board reader does (BOARD-2).
 
 ## [0.9.0] - 2026-12-12
 

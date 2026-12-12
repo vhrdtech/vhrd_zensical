@@ -5,6 +5,12 @@ extends = "small-workspace"
 allow = ["pyo3-ffi", "pyo3", "ring", "cc"]
 reason = "the extension module vhrd_zensical._vz links the Python C API; ring (with cc) is the TLS crypto of vz check --external (AGENTS.md, dependencies)"
 
+[[exceptions]]
+lint = "taplo-fmt"
+paths = ["vz_core/tests/fixtures/board/*.board.toml"]
+level = "allow"
+reason = "a board snapshot is laid out as Snapshot::to_toml writes it, one edge or pad per line; the fixture checks that layout"
+
 [map.layers.core]
 desc = "Types and parsers of the book formats, no I/O"
 allow = []
@@ -23,5 +29,6 @@ vz_refs = { layer = "model" }
 vz_stamp = { layer = "model" }
 vz_links = { layer = "model" }
 vz_figures = { layer = "model" }
+vz_board = { layer = "model" }
 vz_cli = { layer = "app" }
 vz_py = { layer = "app" }

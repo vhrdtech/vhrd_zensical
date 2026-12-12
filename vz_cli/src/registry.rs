@@ -65,7 +65,8 @@ mod tests {
                 "check",
                 "build",
                 "serve",
-                "font-tables"
+                "font-tables",
+                "board"
             ]
         );
     }

@@ -25,6 +25,7 @@ Crates sit at the repo root.
 | `vz_stamp` | model | the footer build stamp and its age script |
 | `vz_figures` | model | the layout rules of a book's figures over `vz_core::svg_geometry`: text overlap and crossing, off-canvas, near-miss, crowded; waivers by fingerprint |
 | `vz_links` | model | the built site's links: an HTML scan, internal links and anchors resolved against `site_url`, outside links fetched with retries and a cache |
+| `vz_board` | model | `vz board pull`: a board snapshot from a `.kicad_pcb` through better_erc's reader |
 | `vz_cli` | app | the `vz` command: a library (`vz_cli::main`) and a thin binary |
 | `vz_py` | app | the extension module `vhrd_zensical._vz` and the Python package in `vz_py/python/vhrd_zensical`: thin adapters over `_vz` |
 
@@ -58,6 +59,7 @@ The map in `spirit_level.toml` is the source of truth for layers; `spl check` en
 - `vz check --external` fetches over `ureq` with rustls and its `ring` provider, never ureq's `rustls` feature (it pulls aws-lc-rs, a cmake build). ring compiles its C and assembly with `cc`; both are in the allow list for that reason.
 - `unsafe_code = "forbid"` holds for every crate, `vz_py` included: pyo3's `#[pymodule]` and `#[pyfunction]` expand to code that compiles under it (pyo3 0.30). No crate is marked unsafe in the map.
 - pyo3 uses `abi3-py312`: one wheel for every CPython from 3.12.
+- `vz_board` reads boards through better_erc's `erc_kicad` and `erc_model` by plain git (no `rev`); `cargo update -p erc_kicad` moves them. They need Rust 1.92.
 - The CLI parts come from vhrd_cli by plain git (no `rev`): `vc_build` (`--version`), `vc_ui` (`--color`, error line, exit codes), `vc_complete`. `cargo update -p vc_ui` moves them.
 
 ## 7. FEATURES.md and CHANGELOG.md
@@ -85,4 +87,5 @@ just jobs=4 test    # cap build and test parallelism for one run
 - JavaScript: `vz_refs/tests/*.test.mjs`, the kit's scripts on a fake page under node, else deno (`just test-js`); with neither it prints `skipped`.
 - Browser: `vz_py/tests/test_comments_browser.py` drives Chromium (`chromium.py`, the DevTools protocol over a pipe) on a built test book; without Chromium on PATH it skips and says so.
 - Tests are deterministic and read no host state: fixtures and scratch directories only.
+- Boards: `vz_board`'s tests write KiCad 8, 9 and 10 boards themselves. A lab board is no open source: `VZ_B153_BOARD` names B153's `.kicad_pcb` for its test, skipped with a note when unset.
 - `vz_core/tests/fixtures` holds valid and refused files of each book format; the Python tests read them through `_vz`. A format change updates the parser and the fixtures together.

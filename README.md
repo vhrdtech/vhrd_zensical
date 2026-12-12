@@ -397,12 +397,13 @@ A board diagram is a figure of a circuit board drawn from its KiCad layout: the 
 
 The book's build never reads the board file. The board may live in a private repository, and a KiCad board file is large and changes format between KiCad versions. Instead, `vz board pull` writes a snapshot of what a diagram draws, and the book keeps the snapshot in git next to the diagram file. The snapshot records the board file's SHA-256 hash, so `vz board pull --check` can tell whether the snapshot is older than the board.
 
-Lengths are in millimetres, in the board file's coordinates: x points to the right and y points down, as KiCad shows the board from the top. Angles are in degrees, counterclockwise as seen from the top.
+Lengths are in millimetres from the board's place origin, the drill and place file origin that KiCad's fabrication outputs measure from. x points to the right and y points down, as KiCad shows the board from the top. Angles are in degrees, counterclockwise as seen from the top.
 
 ```toml
 format = 1
 board = "b153b/b153b_portwright.kicad_pcb"   # the board file that pull read
 sha256 = "9f86d081...0f00a08"                # its SHA-256 hash, 64 hex digits
+origin = [143.6175, 124.7]                   # the place origin in the board file's coordinates; [0, 0] if absent
 
 [outline]                                    # the board's edge, one closed loop
 start = [0.0, 0.0]
@@ -420,7 +421,7 @@ diameter = 3.2
 ref = "J401"                                 # unique
 value = "USB4105-GF-A"
 library = "Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal"
-side = "front"                               # front or back
+side = "back"                                # front if absent
 at = [20.0, 18.5]
 rotation = 180.0
 body = [[-4.47, -3.6], [4.47, 3.6]]          # the body's box, from the fab drawing, else the courtyard
@@ -429,15 +430,33 @@ pads = [{ number = "A1", at = [-3.2, -2.7], size = [0.6, 1.15], shape = "roundre
 
 [[region]]                                   # a labelled polygon of the Rooms or Blocks layers
 layer = "blocks"                             # rooms or blocks
-side = "front"
+side = "back"                                # front if absent
 label = "USB Hub"                            # several polygons may share a label
 points = [[5.0, 5.0], [15.0, 5.0], [15.0, 12.0], [5.0, 12.0]]
 ```
 
 - A footprint's body and pads are in the footprint's own coordinates. A local point `(u, v)` of a footprint at `at` with rotation `r` lies on the board at `at + (u cos r + v sin r, -u sin r + v cos r)`. The local points of a footprint on the back are already mirrored, as the board file holds them.
 - A circular loop, such as a round cutout, is two arcs.
+- `vz board pull` writes every snapshot in the same layout, so a pull of an unchanged board changes no line, and a diff shows only what moved.
 - A pad's shape is `circle`, `rect`, `oval`, `roundrect`, or `custom`. A through-hole pad has a `drill`, the smaller diameter of its hole.
 - The Rooms layers (`Rooms.F` and `Rooms.B`) mark the area of each schematic sheet. The Blocks layers (`Blocks.F` and `Blocks.B`) mark each functional block. A label is a text placed inside the polygon.
+
+### Pulling the snapshot
+
+```console
+$ vz board pull ../hw/b153b/b153b_portwright.kicad_pcb --to docs/figures/b153.board.toml
+$ vz board pull --check --to docs/figures/b153.board.toml
+```
+
+`vz board pull` reads a KiCad 8, 9, or 10 board and writes its snapshot. The snapshot names the board by its path from the snapshot's folder.
+
+- The outline and cutouts are the shapes of `Edge.Cuts`, including those of footprints, joined end to end into closed loops. The loop with the largest box is the outline. An edge whose end meets no other fails the pull, and the message names the point.
+- A connector is a footprint from a library whose nickname contains `Connector`, or whose reference letters are `J` or `P`. Only connectors keep their pads.
+- A hole is a drilled pad of a footprint whose name contains `MountingHole`, or an unplated pad of a footprint that is not a connector.
+- A region is a polygon or rectangle on a layer named `Rooms.F`, `Rooms.B`, `Blocks.F`, or `Blocks.B`. Its label is the one text on the same layer inside it; a text inside nested polygons labels the smallest. A label on several lines becomes one line.
+- The pull prints a `note` for each thing it leaves out: a footprint without a reference (`REF**`) or with a reference taken twice, a polygon with no label or with several, a label inside no polygon, and a shape on a region layer that is not a polygon.
+
+`--check` writes nothing. It compares the snapshot's hash with the board that the snapshot names, or with the board given. It fails when the board changed. A board that is not there, as on a machine without the board's repository, is reported and does not fail the check.
 
 ### The diagram file
 

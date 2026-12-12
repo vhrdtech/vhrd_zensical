@@ -6,6 +6,7 @@ members = [
   "vz_stamp",
   "vz_links",
   "vz_figures",
+  "vz_board",
   "vz_cli",
   "vz_py",
 ]
@@ -19,6 +20,13 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/vhrdtech/vhrd_zensical"
 
 [workspace.dependencies]
+# vz_board reads the board through better_erc's KiCad reader and board model, on its default branch;
+# Cargo.lock fixes the commit
+erc_kicad = { git = "https://github.com/romixlab/better_erc", default-features = false }
+erc_model = { git = "https://github.com/romixlab/better_erc", default-features = false }
+# vz_figures's layout rules: drawing geometry, pair sweeps and near-miss alignment, shared with better_erc's DRAW
+# checks (pure Rust), from the same commit as erc_kicad
+draw_check = { git = "https://github.com/romixlab/better_erc", default-features = false }
 # vz_refs's workspace loader: `cargo metadata --no-deps`, parsed from cargo's output
 cargo_metadata = { version = "0.23", default-features = false }
 clap = { version = "4", default-features = false, features = [
@@ -41,6 +49,8 @@ pyo3 = { version = "0.30", default-features = false, features = [
   "macros",
   "abi3-py312",
 ] }
+# the board snapshot's hash of its board file; the version erc_model takes already
+sha2 = { version = "0.10", default-features = false }
 # the cards' ids: the first hex digits of the SHA-1 of what a card shows (no dependencies)
 sha1_smol = { version = "1", default-features = false }
 # the book formats of vz_core: TOML files and the code index's JSON types
@@ -71,9 +81,6 @@ toml = { version = "1", default-features = false, features = [
 ] }
 # `vz font-tables` reads the advances of the book fonts, variable ones at a weight (pure Rust)
 skrifa = { version = "0.49", default-features = false, features = ["std"] }
-# vz_figures's layout rules: drawing geometry, pair sweeps and near-miss alignment, shared with better_erc's DRAW
-# checks (pure Rust, no dependencies); on its default branch, Cargo.lock fixes the commit
-draw_check = { git = "https://github.com/romixlab/better_erc", default-features = false }
 # the generic CLI parts (vhrd_cli: --version, completion, --color and the error line), on its default branch;
 # Cargo.lock fixes the commit
 vc_build = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
@@ -81,6 +88,7 @@ vc_complete = { git = "https://github.com/vhrdtech/vhrd_cli", default-features =
 vc_ui = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
 
 # workspace crates:
+vz_board = { path = "vz_board" }
 vz_cli = { path = "vz_cli" }
 vz_core = { path = "vz_core" }
 vz_figures = { path = "vz_figures" }

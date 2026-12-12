@@ -23,6 +23,7 @@ toml.workspace = true
 vc_build.workspace = true
 vc_complete.workspace = true
 vc_ui.workspace = true
+vz_board.workspace = true
 vz_core.workspace = true
 vz_figures.workspace = true
 vz_links.workspace = true

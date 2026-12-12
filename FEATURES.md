@@ -64,7 +64,8 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 
 ## BOARD - board diagrams
 
-- 🚧 `BOARD-1` board-formats: `vz_core::board` reads a board snapshot (`*.board.toml`), a diagram file (`*.diagram.toml`) and the `/// board | NAME` page block, and selects what a view draws; valid and refused fixtures. Open: `vz board pull`, the renderer and the extension.
+- 🚧 `BOARD-1` board-formats: `vz_core::board` reads a board snapshot (`*.board.toml`), a diagram file (`*.diagram.toml`) and the `/// board | NAME` page block, and selects what a view draws; valid and refused fixtures. Open: the renderer and the extension.
+- ✅ `BOARD-2` board-pull: `vz board pull BOARD --to FILE` writes a board snapshot from a KiCad 8, 9 or 10 board (`vz_board`, through better_erc's reader): Edge.Cuts joined into loops, holes, footprints, connector pads, Rooms and Blocks by layer name, lengths from the place origin, and notes on what it leaves out. `--check` compares the snapshot's hash with its board, or says the board is not there.
 
 ## PKG - package and command
 

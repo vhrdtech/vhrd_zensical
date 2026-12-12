@@ -30,6 +30,13 @@ fn region(layer: Layer, label: &str) -> Item {
 fn the_snapshot_fixture_reads() {
     let s = snapshot();
     assert_eq!(s.board, "hw/demo/demo.kicad_pcb");
+    assert_eq!(
+        s.origin,
+        Point {
+            x: Mm(100.0),
+            y: Mm(50.0)
+        }
+    );
     assert_eq!(s.outline.edges.len(), 8);
     assert_eq!(
         s.outline.edges.iter().filter(|e| e.mid.is_some()).count(),
@@ -74,9 +81,18 @@ fn the_snapshot_fixture_reads() {
 #[test]
 fn a_written_snapshot_reads_back_the_same() {
     let s = snapshot();
-    let text = toml::to_string(&s.as_file()).unwrap();
+    let text = s.to_toml();
     assert!(text.starts_with("format = 1\n"), "{text}");
     assert_eq!(Snapshot::parse(&text).unwrap(), s);
+}
+
+#[test]
+fn the_fixture_is_laid_out_as_a_snapshot_is_written() {
+    let text = read(&fixtures("board").join("ok.board.toml"));
+    let (_, body) = text
+        .split_once('\n')
+        .expect("the fixture opens with a comment line");
+    assert_eq!(snapshot().to_toml(), body);
 }
 
 #[test]

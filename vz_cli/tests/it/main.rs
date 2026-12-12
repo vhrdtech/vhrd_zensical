@@ -344,3 +344,90 @@ fn check_passes_a_coloured_transcript_and_fails_one_it_cannot_show() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A `KiCad` 10 board of one rectangle, a 10k resistor, and a logo without a reference
+fn rect_board(value: &str) -> String {
+    format!(
+        r#"(kicad_pcb (version 20260206) (generator "pcbnew") (generator_version "10.0")
+  (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user) (35 "F.Fab" user))
+  (setup (aux_axis_origin 100 50))
+  (gr_rect (start 100 50) (end 140 80) (stroke (width 0.05) (type default)) (fill none) (layer "Edge.Cuts"))
+  (footprint "Resistor_SMD:R_0603_1608Metric" (layer "F.Cu") (at 110 60)
+    (property "Reference" "R1" (at 0 -1.4 0) (layer "F.SilkS"))
+    (property "Value" "{value}" (at 0 1.4 0) (layer "F.Fab")))
+  (footprint "Symbol:Logo" (layer "F.Cu") (at 135 78)
+    (property "Reference" "REF**" (at 0 0 0) (layer "F.SilkS")))
+)
+"#
+    )
+}
+
+/// Runs `vz board pull` with `args` in `dir`: its exit code, stdout and stderr
+fn vz_board_pull(dir: &Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let out = vz()
+        .args(["--color", "never", "board", "pull"])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .expect("vz runs");
+    (
+        out.status.code(),
+        String::from_utf8(out.stdout).expect("stdout is UTF-8"),
+        String::from_utf8(out.stderr).expect("stderr is UTF-8"),
+    )
+}
+
+#[test]
+fn board_pull_writes_a_snapshot_and_check_compares_it_with_its_board() {
+    let dir = std::env::temp_dir().join(format!("vz_cli_it_board_{}", std::process::id()));
+    std::fs::remove_dir_all(&dir).ok();
+    std::fs::create_dir_all(dir.join("hw")).expect("the scratch folder is writable");
+    std::fs::create_dir_all(dir.join("docs")).expect("the scratch folder is writable");
+    std::fs::write(dir.join("hw/demo.kicad_pcb"), rect_board("10k"))
+        .expect("the scratch board is writable");
+    let to = "docs/demo.board.toml";
+
+    let (code, stdout, stderr) = vz_board_pull(&dir, &["hw/demo.kicad_pcb", "--to", to]);
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+    assert!(
+        stdout.contains("note footprint \"REF**\" left out: its reference is no name\n"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("docs/demo.board.toml (1 footprint, 0 regions, 0 holes, 1 KB)"),
+        "{stdout}"
+    );
+    let text = std::fs::read_to_string(dir.join(to)).expect("the snapshot is written");
+    assert!(
+        text.starts_with("format = 1\nboard = \"../hw/demo.kicad_pcb\"\n"),
+        "{text}"
+    );
+    assert!(text.contains("origin = [100.0, 50.0]\n"), "{text}");
+
+    let (code, stdout, stderr) = vz_board_pull(&dir, &["hw/demo.kicad_pcb", "--to", to]);
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+    assert_eq!(
+        std::fs::read_to_string(dir.join(to)).unwrap(),
+        text,
+        "a second pull changes nothing"
+    );
+
+    let (code, stdout, stderr) = vz_board_pull(&dir, &["--check", "--to", to]);
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+    assert!(stdout.contains("unchanged"), "{stdout}");
+
+    std::fs::write(dir.join("hw/demo.kicad_pcb"), rect_board("22k")).unwrap();
+    let (code, stdout, stderr) = vz_board_pull(&dir, &["--check", "--to", to]);
+    assert_eq!(code, Some(1), "{stdout}{stderr}");
+    assert!(stdout.contains("changed: pull it again"), "{stdout}");
+
+    std::fs::remove_file(dir.join("hw/demo.kicad_pcb")).unwrap();
+    let (code, stdout, stderr) = vz_board_pull(&dir, &["--check", "--to", to]);
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+    assert!(stdout.contains("is not here: not compared"), "{stdout}");
+
+    let (code, stdout, stderr) = vz_board_pull(&dir, &["hw/demo.kicad_pcb", "--to", to]);
+    assert_eq!(code, Some(1), "{stdout}{stderr}");
+    assert!(stderr.contains("hw/demo.kicad_pcb"), "{stderr}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
