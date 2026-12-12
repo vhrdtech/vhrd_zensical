@@ -23,6 +23,7 @@ Crates sit at the repo root.
 | `vz_core` | core | the book formats: glossary, abbreviations, extension settings, code index schema, stamp markers, the frame file and its check (figures too), the review file, the board diagram files, the advance tables of the book fonts; types and parsers, no I/O |
 | `vz_refs` | model | the code index (a slim cargo workspace loader, the index over syn, file entries); code links and glossary terms resolved, their cards assembled; the proofread badge and marks; the CSS and scripts |
 | `vz_stamp` | model | the footer build stamp and its age script |
+| `vz_figures` | model | the layout rules of a book's figures over `vz_core::svg_geometry`: text overlap and crossing, off-canvas, near-miss, crowded; waivers by fingerprint |
 | `vz_links` | model | the built site's links: an HTML scan, internal links and anchors resolved against `site_url`, outside links fetched with retries and a cache |
 | `vz_cli` | app | the `vz` command: a library (`vz_cli::main`) and a thin binary |
 | `vz_py` | app | the extension module `vhrd_zensical._vz` and the Python package in `vz_py/python/vhrd_zensical`: thin adapters over `_vz` |

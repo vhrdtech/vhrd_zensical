@@ -24,6 +24,7 @@ vc_build.workspace = true
 vc_complete.workspace = true
 vc_ui.workspace = true
 vz_core.workspace = true
+vz_figures.workspace = true
 vz_links.workspace = true
 vz_refs.workspace = true
 vz_stamp.workspace = true

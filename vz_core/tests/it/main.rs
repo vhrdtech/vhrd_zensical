@@ -183,6 +183,10 @@ fn the_frame_fixture_reads() {
     );
     assert_eq!(c.bare_fences["guide/old.md"], 3);
     assert_eq!(c.bare_fences.len(), 2);
+    assert_eq!(
+        c.figure_layout_waivers.keys().collect::<Vec<_>>(),
+        ["docs/figures/flow.svg: near-miss 'input' / 'output'"]
+    );
 }
 
 #[test]

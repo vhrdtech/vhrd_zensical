@@ -1,0 +1,17 @@
+[package]
+name = "vz_figures"
+description = "Layout rules of a book's figures: overlapping text, text crossed by lines, items off the canvas, near-miss alignment, crowded boxes"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+draw_check.workspace = true
+vz_core.workspace = true
+
+[lints]
+workspace = true

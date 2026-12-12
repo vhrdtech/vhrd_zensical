@@ -1,0 +1,4 @@
+<svg class="vz-svg" viewBox="0 0 320 120" width="320" height="120" role="img" aria-label="A label a line runs through">
+  <text x="20" y="40">crossed out</text>
+  <path d="M10 36 H160" class="line"/>
+</svg>

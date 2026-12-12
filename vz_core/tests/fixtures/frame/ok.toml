@@ -23,3 +23,6 @@ level = "nomicon"
 
 [figure_waivers]
 "docs/assets/old_flow.svg" = "redrawn in the classes of vz-figures.css by task 12"
+
+[figure_layout_waivers]
+"docs/figures/flow.svg: near-miss 'input' / 'output'" = "set on the photo's edges, not on each other"

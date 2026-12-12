@@ -33,6 +33,11 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `FRAME-3` link-check: `vz check --links` walks the built site and fails on every internal link, image and `#anchor` that does not resolve, a root-absolute one outside `site_url`'s path included, naming page, line and link; `--external` also fetches outside links (retried, cached a week in `target/vz/links.json`, never in the default run).
 - ✅ `FRAME-5` svg-geometry: `vz_core::svg_geometry::read` returns a box for each `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `path` and `text` of an SVG under `translate`, `scale` and `matrix`, and its `viewBox`; an element it cannot measure is listed with its line, never guessed.
 - ✅ `FRAME-6` font-tables: `vz_core::font_metrics` measures figure text from committed advance tables of IBM Plex Sans, Inter and Roboto and IBM Plex Mono code, at weights 400 and 600; `theme.font.text` picks one (none: Inter), an unknown font takes the widest; `vz font-tables generate` rebuilds them from the OFL font files (`VZ_FONTS_DIR`), `show` names the pick.
+- ✅ `FRAME-7` text-overlap: `vz check` fails a figure whose texts, measured in the book's font, lie over each other or side by side closer than 1 px; `[figure_layout_waivers]` keeps a finding by its fingerprint (figure, rule, items' names), a list that only shrinks, and so for FRAME-8 to FRAME-11.
+- ✅ `FRAME-8` text-crossing: `vz check` fails a figure where a stroked line or a shape's edge runs through a text; a fill's edge inside a stroked frame that holds the text too is a segment, not a crossing.
+- ✅ `FRAME-9` off-canvas: `vz check` fails a figure with an item past its `viewBox`, a curve measured by its outline, not its control points.
+- ✅ `FRAME-10` near-miss: `vz check` fails two like items of a figure in one row or column whose anchors, baselines or edges are 1 to 4 px apart: neighbours within 120 px only, a plot's marks and lines left out.
+- ✅ `FRAME-11` crowded: `vz check` fails a text closer than 3 px to a side or 1 px to the top or bottom of the innermost box it sits in.
 
 ## THEME - theme overrides
 

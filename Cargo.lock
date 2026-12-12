@@ -192,6 +192,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 
 [[package]]
+name = "draw_check"
+version = "0.6.9"
+source = "git+https://github.com/romixlab/better_erc#86f2355d7ee851a886f26d8932987863781a2f8c"
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -755,6 +760,7 @@ dependencies = [
  "vc_complete",
  "vc_ui",
  "vz_core",
+ "vz_figures",
  "vz_links",
  "vz_refs",
  "vz_stamp",
@@ -767,6 +773,14 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "vz_figures"
+version = "0.9.0"
+dependencies = [
+ "draw_check",
+ "vz_core",
 ]
 
 [[package]]

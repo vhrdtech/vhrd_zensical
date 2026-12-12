@@ -15,6 +15,9 @@
 //!
 //! [figure_waivers]                     # figures still drawn the old way, from the project root
 //! "docs/assets/old.svg" = "redrawn by task 12"  # why; a figure that passes drops its line
+//!
+//! [figure_layout_waivers]              # layout findings kept, by fingerprint (vz_figures)
+//! "docs/assets/a.svg: near-miss 'x' / 'y'" = "lined up with the photo"  # why; one no finding has drops its line
 //! ```
 //!
 //! [`check`] reads the nav in click order (next, next) and fails:
@@ -37,6 +40,9 @@
 //!   Both files count as included, so a recording under [`GENERATED_DIR`] is not stale output;
 //! - a labelled figure, table or recording (see [`crate::numbers`]) whose label is malformed, that has no caption,
 //!   or whose label another item carries, and a reference to a label no item carries.
+//!
+//! [`check`] also returns the figures the pages inline, with their texts, for the layout rules the caller runs on
+//! them; [`Checks::figure_layout_waivers`] holds the findings of those rules a book keeps.
 //!
 //! Types, parsers and the check over texts the caller reads; no I/O.
 
@@ -130,6 +136,9 @@ pub struct Checks {
     /// Figures still drawn the old way, from the project root, each with why it is waived
     #[serde(default)]
     pub figure_waivers: BTreeMap<String, String>,
+    /// Layout findings of inlined figures the book keeps, by fingerprint, each with why
+    #[serde(default)]
+    pub figure_layout_waivers: BTreeMap<String, String>,
 }
 
 /// Why a text is no frame file
@@ -839,16 +848,31 @@ fn bare_fences(
     )
 }
 
-/// Every problem of a book's frame, in nav order (see the module's docs)
+/// A figure a page inlines, other than a logo, that reads as an SVG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Inlined {
+    /// The figure, from the project root
+    pub figure: String,
+    /// The first page that shows it
+    pub page: String,
+    /// Its text
+    pub text: String,
+}
+
+/// What [`check`] finds
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Checked {
+    /// Every problem, in nav order
+    pub problems: Vec<Problem>,
+    /// The figures the pages inline, in the order they first appear
+    pub inlined: Vec<Inlined>,
+}
+
+/// Every problem of a book's frame, in nav order (see the module's docs), and the figures its pages inline
 ///
 /// `nav` is checked against `checks`, each page and figure as `files` gives it, and `generated` holds the files
 /// under [`GENERATED_DIR`] as pages include them.
-pub fn check(
-    checks: &Checks,
-    nav: &Nav,
-    files: &mut impl Files,
-    generated: &[String],
-) -> Vec<Problem> {
+pub fn check(checks: &Checks, nav: &Nav, files: &mut impl Files, generated: &[String]) -> Checked {
     let mut problems = sections(checks, nav);
     let parts: BTreeMap<&str, Level> = checks
         .part
@@ -939,17 +963,14 @@ pub fn check(
             problems.push(Problem::NotIncluded { file: file.clone() });
         }
     }
-    problems.extend(
-        figure_problems(checks, &shown, files)
-            .into_iter()
-            .map(Problem::Figure),
-    );
+    let (figure_problems, inlined) = figure_problems(checks, &shown, files);
+    problems.extend(figure_problems.into_iter().map(Problem::Figure));
     let pages: Vec<(usize, &str, &str)> = texts
         .iter()
         .map(|(chapter, page, text)| (*chapter, *page, text.as_str()))
         .collect();
     problems.extend(numbers::check(&pages).into_iter().map(Problem::Number));
-    problems
+    Checked { problems, inlined }
 }
 
 /// How the pages show one figure
@@ -995,9 +1016,14 @@ impl Shows {
     }
 }
 
-/// The figures the pages show against the figure rules and the waivers
-fn figure_problems(checks: &Checks, shown: &Shows, files: &mut impl Files) -> Vec<FigureProblem> {
+/// The figures the pages show against the figure rules and the waivers, and those the pages inline
+fn figure_problems(
+    checks: &Checks,
+    shown: &Shows,
+    files: &mut impl Files,
+) -> (Vec<FigureProblem>, Vec<Inlined>) {
     let mut problems = Vec::new();
+    let mut inlined = Vec::new();
     for figure in &shown.order {
         if checks.logos.contains(figure) {
             continue;
@@ -1009,7 +1035,17 @@ fn figure_problems(checks: &Checks, shown: &Shows, files: &mut impl Files) -> Ve
             why,
         };
         let drawing = match files.file(figure) {
-            Ok(Some(text)) => figures::read(&text).map_err(|e| e.to_string()),
+            Ok(Some(text)) => {
+                let drawing = figures::read(&text).map_err(|e| e.to_string());
+                if drawing.is_ok() && !show.image {
+                    inlined.push(Inlined {
+                        figure: figure.clone(),
+                        page: show.page.clone(),
+                        text,
+                    });
+                }
+                drawing
+            }
             Ok(None) => {
                 problems.push(unreadable(None));
                 continue;
@@ -1049,7 +1085,7 @@ fn figure_problems(checks: &Checks, shown: &Shows, files: &mut impl Files) -> Ve
             });
         }
     }
-    problems
+    (problems, inlined)
 }
 
 /// The top-level sections against the ramp and the shelves
@@ -1194,6 +1230,7 @@ level = "advanced"
         let checks = Checks::parse(checks).unwrap();
         let generated: Vec<String> = generated.iter().map(|g| (*g).to_owned()).collect();
         check(&checks, &nav_of(nav), files, &generated)
+            .problems
             .iter()
             .map(Problem::to_string)
             .collect()
@@ -1378,7 +1415,10 @@ level = "advanced"
         };
         let got = check(&checks, &nav, &mut files, &[]);
         assert_eq!(
-            got.iter().map(Problem::to_string).collect::<Vec<_>>(),
+            got.problems
+                .iter()
+                .map(Problem::to_string)
+                .collect::<Vec<_>>(),
             ["a.md: in the nav, but unreadable: not UTF-8"]
         );
     }
@@ -1498,6 +1538,32 @@ level = "advanced"
             run(&checks, FIGURE_NAV, &mut files, &[]),
             Vec::<String>::new()
         );
+    }
+
+    #[test]
+    fn the_check_returns_the_inlined_figures_but_no_image_logo_or_missing_file() {
+        let mut files = figure_files(
+            "docs/figures/box.svg",
+            "../figures/pic.svg",
+            &[
+                ("docs/figures/box.svg", GOOD_SVG),
+                ("docs/figures/pic.svg", GOOD_SVG),
+            ],
+        );
+        let checks = Checks::parse(&format!("logos = [\"docs/assets/logo.svg\"]\n{CHECKS}"))
+            .expect("a frame file");
+        let got = check(&checks, &nav_of(FIGURE_NAV), &mut files, &[]);
+        assert_eq!(
+            got.inlined,
+            [Inlined {
+                figure: "docs/figures/box.svg".to_owned(),
+                page: "a.md".to_owned(),
+                text: GOOD_SVG.to_owned(),
+            }]
+        );
+        let mut files = figure_files("docs/figures/gone.svg", "../figures/pic.svg", &[]);
+        let got = check(&checks, &nav_of(FIGURE_NAV), &mut files, &[]);
+        assert_eq!(got.inlined, []);
     }
 
     #[test]

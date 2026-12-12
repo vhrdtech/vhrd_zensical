@@ -1,0 +1,166 @@
+use super::*;
+use vz_core::svg_geometry::{TextMetrics, read};
+
+/// Every character as wide as half its size: a 13 px text is 6.5 px a character, its box 10.4 px above the
+/// baseline and 2.6 px below
+struct Half;
+
+impl TextMetrics for Half {
+    fn advance(&self, text: &str, font_px: f64, _: bool, _: bool) -> f64 {
+        text.chars().count() as f64 * font_px / 2.0
+    }
+}
+
+/// The findings of a figure of `body` on a 400 by 200 canvas, one line each: rule, names and detail
+fn found(body: &str) -> Vec<String> {
+    let svg = format!("<svg viewBox=\"0 0 400 200\">\n{body}\n</svg>");
+    let geometry = read(&svg, &Half).expect("the figure reads");
+    check(&geometry)
+        .expect("few items")
+        .iter()
+        .map(|f| format!("{}: {}", f.key(), f.detail))
+        .collect()
+}
+
+#[test]
+fn stacked_texts_may_touch_but_texts_side_by_side_keep_a_px() {
+    let stacked = "<text x=\"20\" y=\"40\">upper</text>\n<text x=\"20\" y=\"53\">lower</text>";
+    assert_eq!(found(stacked), Vec::<String>::new());
+    let side = "<text x=\"20\" y=\"40\">left</text>\n<text x=\"46.5\" y=\"40\">right</text>";
+    assert_eq!(
+        found(side),
+        ["text-overlap 'left' / 'right': 0.5 px apart, 1 px at least"]
+    );
+}
+
+#[test]
+fn a_line_that_strokes_nothing_crosses_no_text() {
+    let faint = "<text x=\"20\" y=\"40\">label</text>\n<path d=\"M10 36 H100\" class=\"faint\"/>";
+    assert_eq!(found(faint), Vec::<String>::new());
+    let drawn = "<text x=\"20\" y=\"40\">label</text>\n<path d=\"M10 36 H100\" class=\"line\"/>";
+    assert_eq!(
+        found(drawn),
+        ["text-crossing 'label' / path at 10,36: the line runs through the text"]
+    );
+}
+
+#[test]
+fn a_segment_edge_under_a_label_in_its_frame_crosses_nothing() {
+    let segments = concat!(
+        "<rect x=\"10\" y=\"10\" width=\"14\" height=\"30\" class=\"tint-teal\"/>\n",
+        "<rect x=\"24\" y=\"10\" width=\"60\" height=\"30\" class=\"tint-blue\"/>\n",
+        "<rect x=\"10\" y=\"10\" width=\"74\" height=\"30\" class=\"thin\"/>\n",
+        "<text x=\"20\" y=\"30\">ab</text>",
+    );
+    assert_eq!(found(segments), Vec::<String>::new());
+    let unframed = concat!(
+        "<rect x=\"10\" y=\"10\" width=\"14\" height=\"30\" class=\"tint-teal\"/>\n",
+        "<text x=\"20\" y=\"30\">ab</text>",
+    );
+    assert_eq!(
+        found(unframed),
+        ["text-crossing rect at 10,10 / 'ab': the shape's edge runs through the text"]
+    );
+}
+
+#[test]
+fn a_curve_is_measured_by_its_outline_not_its_control_points() {
+    assert_eq!(
+        found("<path d=\"M100 80 Q150 -20 200 80\" class=\"line\"/>"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        found("<path d=\"M100 80 Q150 -100 200 80\" class=\"line\"/>"),
+        ["off-canvas path at 100,-100: 10 px past the top edge of the viewBox"]
+    );
+}
+
+#[test]
+fn a_name_an_earlier_item_has_gets_its_count() {
+    let twice = concat!(
+        "<text x=\"20\" y=\"40\">run</text>\n<text x=\"30\" y=\"40\">run</text>\n",
+        "<text x=\"390\" y=\"190\">run</text>",
+    );
+    assert_eq!(
+        found(twice),
+        [
+            "text-overlap 'run' / 'run' (2): over each other by 9.5 px by 13 px",
+            "off-canvas 'run' (3): 9.5 px past the right edge of the viewBox"
+        ]
+    );
+}
+
+#[test]
+fn a_text_needs_three_px_from_a_side_of_its_box_but_one_from_its_top() {
+    let box_at = |x: f64, y: f64| {
+        format!(
+            "<rect x=\"10\" y=\"10\" width=\"60\" height=\"30\" class=\"thin\"/>\n<text x=\"{x}\" y=\"{y}\">ab</text>"
+        )
+    };
+    assert_eq!(found(&box_at(13.0, 21.4)), Vec::<String>::new());
+    assert_eq!(
+        found(&box_at(12.0, 30.0)),
+        ["crowded rect at 10,10 / 'ab': 2 px from the box's left edge, 3 px at least"]
+    );
+    assert_eq!(
+        found(&box_at(30.0, 20.9)),
+        ["crowded rect at 10,10 / 'ab': 0.5 px from the box's top edge, 1 px at least"]
+    );
+}
+
+#[test]
+fn boxes_in_a_row_a_few_px_apart_miss_and_exact_or_unseen_ones_do_not() {
+    let row = |dy: f64| {
+        format!(
+            concat!(
+                "<rect x=\"20\" y=\"20\" width=\"80\" height=\"40\" class=\"thin\"/>\n",
+                "<text x=\"60\" y=\"45\" text-anchor=\"middle\">a</text>\n",
+                "<rect x=\"140\" y=\"{y}\" width=\"80\" height=\"40\" class=\"thin\"/>\n",
+                "<text x=\"180\" y=\"{t}\" text-anchor=\"middle\">b</text>",
+            ),
+            y = 20.0 + dy,
+            t = 45.0 + dy,
+        )
+    };
+    assert_eq!(found(&row(0.0)), Vec::<String>::new());
+    assert_eq!(found(&row(0.5)), Vec::<String>::new());
+    assert_eq!(
+        found(&row(2.0)),
+        ["near-miss rect at 20,20 / rect at 140,22: 2 px off one row (y 20 and 22)"]
+    );
+    assert_eq!(found(&row(6.0)), Vec::<String>::new());
+}
+
+#[test]
+fn texts_of_another_anchor_or_size_are_not_compared() {
+    let pair = |second: &str| format!("<text x=\"20\" y=\"40\">left</text>\n{second}");
+    assert_eq!(
+        found(&pair("<text x=\"120\" y=\"42\">right</text>")),
+        ["near-miss 'left' / 'right': 2 px off one row (y 40 and 42)"]
+    );
+    assert_eq!(
+        found(&pair(
+            "<text x=\"160\" y=\"42\" text-anchor=\"end\">right</text>"
+        )),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        found(&pair(
+            "<text x=\"120\" y=\"42\" class=\"small\">right</text>"
+        )),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_figure_with_too_many_items_is_refused() {
+    let dots = "<circle cx=\"10\" cy=\"10\" r=\"1\"/>\n".repeat(ITEMS_MAX + 1);
+    let svg = format!("<svg viewBox=\"0 0 400 200\">{dots}</svg>");
+    let geometry = read(&svg, &Half).expect("the figure reads");
+    assert_eq!(
+        check(&geometry),
+        Err(TooManyItems {
+            count: ITEMS_MAX + 1
+        })
+    );
+}

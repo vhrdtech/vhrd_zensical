@@ -1,6 +1,7 @@
 //! `vz check`: the book's frame against its `book_checks.toml` ([`vz_core::frame`]): the nav in level order, a
 //! level on every page, no page twice, no bare `rust` fence beyond the waived counts, no stale generated output,
-//! figures that follow the page's scheme (inlined, classes only, labelled) unless waived, terminal recordings whose
+//! figures that follow the page's scheme (inlined, classes only, labelled) unless waived, the layout rules of every
+//! inlined figure ([`vz_figures`], measured in the book's font) unless waived, terminal recordings whose
 //! recording and transcript are there, numbered figures, tables and recordings with labels unique in the book and
 //! references to labels that exist, and the numbers extension on when a page uses them; `extra.vz_social` and `extra.vz_comments` settings that cannot work; a feature in use whose
 //! stylesheet or script `extra_css` or `extra_javascript` does not list. With `--links`, the built site's links
@@ -44,7 +45,7 @@ struct Args {
 pub(crate) fn command() -> Command {
     <Args as clap::Args>::augment_args(
         Command::new("check")
-            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files, figures, recordings, numbered items; --links: the built site's links")
+            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files, figures and their layout, recordings, numbered items; --links: the built site's links")
             .display_order(45),
     )
     .after_help(
@@ -119,6 +120,8 @@ impl Error for CheckError {
 pub(crate) fn run(matches: &ArgMatches) -> Result<Exit, Box<dyn Error>> {
     let args = Args::from_arg_matches(matches)?;
     let (checked, problems, mut extra) = check(&args.root)?;
+    let layout_checked = checked.1;
+    let checked = checked.0;
     let book = Book::read(&args.root).map_err(CheckError::Book)?;
     extra.extend(crate::social::problems(&book));
     extra.extend(crate::comments::problems(&book));
@@ -139,15 +142,19 @@ pub(crate) fn run(matches: &ArgMatches) -> Result<Exit, Box<dyn Error>> {
         }));
     }
     report(Paint::stdout(), &checked);
+    report(Paint::stdout(), &layout_checked);
     if let Some(links) = &links_checked {
         report(Paint::stdout(), links);
     }
     Ok(Exit::SUCCESS)
 }
 
-/// Checks the frame of the book at `root`: what was checked, for the report, every problem found, and the pages
-/// that number items or refer to them while the numbers extension is off
-fn check(root: &Path) -> Result<(Written, Vec<Problem>, Vec<String>), CheckError> {
+/// What `vz check` checked, for the report: the frame file and the figures' layout
+type CheckedFiles = (Written, Written);
+
+/// Checks the frame of the book at `root`: what was checked, for the report, every problem found, and the layout
+/// problems of its figures with the pages that number items or refer to them while the numbers extension is off
+fn check(root: &Path) -> Result<(CheckedFiles, Vec<Problem>, Vec<String>), CheckError> {
     let book = Book::read(root).map_err(CheckError::Book)?;
     let path = root.join(frame::FILE);
     let checks =
@@ -163,11 +170,17 @@ fn check(root: &Path) -> Result<(Written, Vec<Problem>, Vec<String>), CheckError
         book: &book,
         sources: sources.as_ref(),
     };
-    let problems = frame::check(&checks, &nav, &mut files, &generated);
-    let numbers_off = if book.has_extension(numbers::EXTENSION) {
-        Vec::new()
-    } else {
-        unnumbered(&nav, &mut files)
+    let found = frame::check(&checks, &nav, &mut files, &generated);
+    let layout =
+        vz_figures::check_book(&found.inlined, &book.fonts(), &checks.figure_layout_waivers);
+    let mut extra: Vec<String> = layout.problems.iter().map(ToString::to_string).collect();
+    if !book.has_extension(numbers::EXTENSION) {
+        extra.extend(unnumbered(&nav, &mut files));
+    }
+    let layout_checked = Written {
+        did: Did::Checked,
+        path: path.clone(),
+        what: layout_summary(&layout, book.fonts().family()),
     };
     let checked = Written {
         did: Did::Checked,
@@ -179,7 +192,22 @@ fn check(root: &Path) -> Result<(Written, Vec<Problem>, Vec<String>), CheckError
             checks.outside.len()
         ),
     };
-    Ok((checked, problems, numbers_off))
+    Ok(((checked, layout_checked), found.problems, extra))
+}
+
+/// The report line of the layout check: figures, the font, what was waived and what no rule saw
+fn layout_summary(layout: &vz_figures::Report, family: &str) -> String {
+    let mut parts = vec![format!(
+        "the layout of {} figures, measured in {family}",
+        layout.figures
+    )];
+    if layout.waived > 0 {
+        parts.push(format!("{} findings waived", layout.waived));
+    }
+    if layout.unmeasured > 0 {
+        parts.push(format!("{} elements not measured", layout.unmeasured));
+    }
+    parts.join(", ")
 }
 
 /// The pages that label an item or refer to one, one line each; for a book without the numbers extension, whose
@@ -430,7 +458,7 @@ mod tests {
         page(&dir, "docs", "lib/a.md", "```rust\nfn a() {}\n```\n");
         let (checked, problems, _) = check(&dir).unwrap();
         assert_eq!(problems, []);
-        assert_eq!(checked.what, "1 pages in 1 parts and 0 shelves");
+        assert_eq!(checked.0.what, "1 pages in 1 parts and 0 shelves");
         let sources = std::fs::read_to_string(dir.join("sources.toml")).unwrap();
         std::fs::write(
             dir.join("sources.toml"),
@@ -481,6 +509,55 @@ mod tests {
             [
                 "pages/assets/old.svg (on sub/b.md): shown as an image; inline it with `--8<--` in a `<figure>`"
             ]
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_figure_with_overlapping_text_fails_until_waived_and_a_stale_waiver_fails() {
+        let dir = book("layout", r#"[{ "Basic" = ["a.md"] }]"#, None);
+        page(&dir, "docs", "a.md", "--8<-- \"docs/figures/f.svg\"\n");
+        std::fs::create_dir_all(dir.join("docs/figures")).unwrap();
+        let svg = concat!(
+            "<svg class=\"vz-svg\" viewBox=\"0 0 300 100\" aria-label=\"Two labels\">\n",
+            "<text x=\"20\" y=\"40\">first label</text>\n",
+            "<text x=\"60\" y=\"46\">second label</text>\n</svg>"
+        );
+        std::fs::write(dir.join("docs/figures/f.svg"), svg).unwrap();
+        let (checked, problems, extra) = check(&dir).unwrap();
+        assert_eq!(problems, []);
+        assert_eq!(extra.len(), 1, "{extra:?}");
+        assert!(
+            extra[0].starts_with("docs/figures/f.svg:2: text-overlap 'first label' / 'second label': over each other by"),
+            "{extra:?}"
+        );
+        assert_eq!(checked.1.what, "the layout of 1 figures, measured in Inter");
+        let waiver = |key: &str| {
+            format!(
+                "outside = []\n[[part]]\ntitle = \"Basic\"\nlevel = \"basic\"\n[figure_layout_waivers]\n\"{key}\" = \"set so on purpose\"\n"
+            )
+        };
+        std::fs::write(
+            dir.join(frame::FILE),
+            waiver("docs/figures/f.svg: text-overlap 'first label' / 'second label'"),
+        )
+        .unwrap();
+        let (checked, _, extra) = check(&dir).unwrap();
+        assert_eq!(extra, Vec::<String>::new());
+        assert_eq!(
+            checked.1.what,
+            "the layout of 1 figures, measured in Inter, 1 findings waived"
+        );
+        std::fs::write(
+            dir.join(frame::FILE),
+            waiver("docs/figures/gone.svg: crowded 'x' / rect at 0,0"),
+        )
+        .unwrap();
+        let (_, _, extra) = check(&dir).unwrap();
+        assert_eq!(extra.len(), 2, "{extra:?}");
+        assert_eq!(
+            extra[1],
+            "book_checks.toml: [figure_layout_waivers] names `docs/figures/gone.svg: crowded 'x' / rect at 0,0`, which no figure has; drop its line"
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }

@@ -9,6 +9,12 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Board diagram formats in `vz_core::board`: snapshot, diagram file, `/// board` page block with a `fig:` label, view selection (BOARD-1).
 - `vz_core::svg_geometry` reads the box of each shape and text of an SVG; what it cannot measure is listed (FRAME-5).
 - Advance tables of IBM Plex, Inter and Roboto measure figure text; `theme.font.text` picks one; `vz font-tables` (FRAME-6).
+- `vz check` fails a figure whose texts overlap or sit side by side closer than 1 px (FRAME-7).
+- `vz check` fails a figure where a stroked line or a shape's edge runs through a text (FRAME-8).
+- `vz check` fails a figure with an item past its `viewBox` (FRAME-9).
+- `vz check` fails like items of a figure 1 to 4 px off one row or column (FRAME-10).
+- `vz check` fails a text within 3 px of its box's side or 1 px of top or bottom (FRAME-11).
+- `[figure_layout_waivers]` in `book_checks.toml` keeps a layout finding by its fingerprint; unused waivers fail (FRAME-7).
 
 ## [0.9.0] - 2026-12-12
 
