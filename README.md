@@ -178,8 +178,10 @@ extra_javascript = ["javascripts/vz-casts.js"]
 - The transcript renders as a `console` block, so it takes the `vz-console` colours like any other shell session on the page.
 - The player replaces the transcript once the figure scrolls into view, on a screen at least 40rem wide, with JavaScript on, and only when the reader has not asked for reduced motion. It starts by itself, loops, and cuts any pause longer than 2 seconds.
 - The player is asciinema-player 3.18.0, served from the book itself: `vz-asciinema-player.js` and `.css`, with its licence beside them. The script `vz-casts.js` loads them on the first recording that plays, so a page without one loads nothing.
-- The terminal takes the page's code background, text colour, and code font, and its 16 terminal colours have one set for the light scheme and one for the dark.
-- `vz check` fails a block that does not read, a recording or transcript that is missing or empty, a recording outside the docs folder, and a recording whose first line is no asciicast v2 header. The build fails on the same problems.
+- The terminal takes the page's code background, text colour, and code font, and its 16 terminal colours have one set for the light scheme and one for the dark. When the reader switches scheme, a playing recording starts again where it was, in the new colours.
+- The transcript keeps the tool's colours: write it with the tool's escapes, as the terminal received them. Its output shows the 16 terminal colours, foreground and background, in the same two sets as the player, and bold, faint, italic, underline and strike. The extension does the same for every code block of a page, so a transcript that a snippet includes in a `console` fence keeps its colours too.
+- A page cannot show every escape. A 256-colour index past 15, a 24-bit colour, a sequence that moves the cursor or erases text, and a control character that rewrites a line (a lone carriage return, a backspace) are refused. So is an escape in a command line (`$ ` and the lines it continues): only output carries colour.
+- `vz check` fails a block that does not read, a recording or transcript that is missing or empty, a recording outside the docs folder, a recording whose first line is no asciicast v2 header, and a transcript with an escape the page cannot show, by its line and column. The build fails on the same problems.
 
 ## Proofread display
 
