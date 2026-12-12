@@ -133,7 +133,7 @@ fn image_urls(line: &str) -> Vec<&str> {
 }
 
 /// The value of attribute `name` in a tag's text, quoted with `"` or `'`
-fn attribute_in<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+pub(crate) fn attribute_in<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     let mut rest = tag;
     loop {
         let at = rest.find(name)?;
