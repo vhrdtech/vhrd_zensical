@@ -75,6 +75,8 @@ toml = { version = "1", default-features = false, features = [
   "parse",
   "serde",
 ] }
+# `vz font-tables` reads the advances of the book fonts, variable ones at a weight (pure Rust)
+skrifa = { version = "0.49", default-features = false, features = ["std"] }
 # the generic CLI parts (vhrd_cli: --version, completion, --color and the error line), on its default branch;
 # Cargo.lock fixes the commit
 vc_build = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }

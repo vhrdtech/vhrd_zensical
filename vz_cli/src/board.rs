@@ -26,7 +26,7 @@ struct PullArgs {
 pub(crate) fn command() -> Command {
     Command::new("board")
         .about("Pull and check the board snapshots of board diagrams")
-        .display_order(70)
+        .display_order(80)
         .subcommand_required(true)
         .arg_required_else_help(true)
         .subcommand(

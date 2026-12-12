@@ -6,6 +6,7 @@
 //!   [`ext::ExtConfig`] so each caller brings its own configuration tree.
 //! - [`frame`]: `book_checks.toml`, the book's reading ramp and waived fences, and the check of a nav against it.
 //! - [`figures`]: the SVGs a page shows, and what keeps one from following the page's scheme.
+//! - [`font_metrics`]: the advance tables of the book fonts, which measure the text of a figure.
 //! - [`svg_geometry`]: the boxes of a figure's elements, read from its SVG.
 //! - [`casts`]: the terminal recordings a page shows, with their transcripts, and a recording's header.
 //! - [`ansi`]: the terminal escapes in a tool's output: the colours and styles a page shows, and what it cannot.
@@ -30,6 +31,7 @@ pub mod code_index;
 pub mod comments;
 pub mod ext;
 pub mod figures;
+pub mod font_metrics;
 pub mod frame;
 pub mod glossary;
 pub mod numbers;

@@ -58,7 +58,15 @@ mod tests {
         assert_eq!(
             names,
             [
-                "refs", "stamp", "assets", "prep", "check", "build", "serve", "board"
+                "refs",
+                "stamp",
+                "assets",
+                "prep",
+                "check",
+                "build",
+                "serve",
+                "font-tables",
+                "board"
             ]
         );
     }
