@@ -370,12 +370,21 @@ mod tests {
         ] {
             assert!(CASTS_CSS.text.contains(rule), "the stylesheet lacks {rule}");
         }
+        let css = CASTS_CSS.text;
         for i in 0..16 {
-            assert!(
-                CASTS_CSS
-                    .text
-                    .contains(&format!("--term-color-{i}: var(--vz-cast-{i});"))
-            );
+            for rule in [
+                format!("--term-color-{i}: var(--vz-ansi-{i});"),
+                format!(".vz-ansi-fg{i} {{ color: var(--vz-ansi-{i}); }}"),
+                format!(".vz-ansi-bg{i} {{ background-color: var(--vz-ansi-{i}); }}"),
+            ] {
+                assert!(css.contains(&rule), "the stylesheet lacks {rule}");
+            }
+            for scheme in css.split("[data-md-color-scheme=").skip(1) {
+                assert!(scheme.contains(&format!("--vz-ansi-{i}: #")), "colour {i}");
+            }
+        }
+        for style in ["bold", "faint", "italic", "underline", "strike"] {
+            assert!(css.contains(&format!(".vz-ansi-{style} {{")), "{style}");
         }
     }
 

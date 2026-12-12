@@ -32,7 +32,8 @@
 //!   a figure the book waives may, until it passes: then its waiver fails, except when only pages copied from a
 //!   repository the book does not pin show it. A waiver of a figure no page shows fails too;
 //! - a terminal recording block (see [`crate::casts`]) that does not read, or whose recording or transcript is
-//!   missing, unreadable or empty, whose recording lies outside the docs folder or has no asciicast v2 header.
+//!   missing, unreadable or empty, whose recording lies outside the docs folder or has no asciicast v2 header, or
+//!   whose transcript has an escape the page cannot show (see [`crate::ansi`]).
 //!   Both files count as included, so a recording under [`GENERATED_DIR`] is not stale output.
 //!
 //! Types, parsers and the check over texts the caller reads; no I/O.

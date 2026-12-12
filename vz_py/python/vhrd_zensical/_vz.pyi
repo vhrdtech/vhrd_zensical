@@ -84,6 +84,10 @@ def md_blocks(source: str, included: dict[str, int] = ...) -> list[tuple[int, in
 def expand_casts(lines: list[str], docs: str, page: str, url: str | None = None) -> list[str]:
     """A page's lines with each ``/// cast`` block written as its figure, files named from the project root"""
 
+def render_ansi(html: str, page: str) -> str:
+    """A page's HTML with the terminal escapes in its code blocks written as styled spans; ``page`` names the page
+    in the error"""
+
 class Review:
     def __init__(self, file: str) -> None: ...
     def page(self, page: str) -> ReviewPage | None: ...

@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- A transcript's ANSI colours show in its `console` block, in the player's light and dark palette (CAST-2).
+- The build and `vz check` fail a transcript with an escape a page cannot show (CAST-2).
+
+### Changed
+
+- `vz-casts.css` names its terminal palette `--vz-ansi-N` (was `--vz-cast-N`) (CAST-2).
+
 ## [0.8.0] - 2026-12-11
 
 ### Added

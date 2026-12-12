@@ -11,7 +11,7 @@
 //! ///
 //! ```
 //!
-//! The transcript is shown as a `console` fence; the recording is served beside the pages, so it lies under the
+//! The transcript is shown as a `console` fence, its output's colours ([`crate::ansi`]) in the page's code colours; the recording is served beside the pages, so it lies under the
 //! docs folder. [`find`] reads a page's blocks, [`header`] a recording's first line, [`served`] the path the site
 //! serves a recording at, and [`check_page`] what `vz check` fails on a page. Blocks inside a fence are the
 //! fence's text. Types and parsers only; the caller reads the files.
@@ -366,6 +366,8 @@ pub enum FileFault {
     NotServed,
     /// A recording without an asciicast v2 header
     Header(HeaderError),
+    /// A transcript with an escape or control character the page cannot show
+    Escape(crate::ansi::EscapeError),
 }
 
 /// One thing wrong with a page's terminal recordings
@@ -413,6 +415,7 @@ impl fmt::Display for CastProblem {
                         write!(f, "outside the docs folder, so the site does not serve it")
                     }
                     FileFault::Header(e) => write!(f, "{e}"),
+                    FileFault::Escape(e) => write!(f, "{e}"),
                 }
             }
         }
@@ -420,6 +423,16 @@ impl fmt::Display for CastProblem {
 }
 
 impl std::error::Error for CastProblem {}
+
+/// What keeps a transcript whose text is `text` from being shown, if anything
+pub fn transcript_fault(text: &str) -> Option<FileFault> {
+    if text.trim().is_empty() {
+        return Some(FileFault::Empty);
+    }
+    crate::ansi::check_transcript(text)
+        .err()
+        .map(FileFault::Escape)
+}
 
 /// The problems of the blocks of page `page`, whose text is `text`, reading their files through `files`; the
 /// files the blocks name go into `included`
@@ -460,8 +473,7 @@ pub fn check_page(
             problems.push(fault(Role::Recording, &cast.recording, f));
         }
         let transcript = match files.file(&cast.transcript) {
-            Ok(Some(text)) if text.trim().is_empty() => Some(FileFault::Empty),
-            Ok(Some(_)) => None,
+            Ok(Some(text)) => transcript_fault(&text),
             Ok(None) => Some(FileFault::Missing),
             Err(why) => Some(FileFault::Unreadable(why)),
         };
