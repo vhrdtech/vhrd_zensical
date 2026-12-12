@@ -12,6 +12,8 @@ The book formats' test files, read by the Rust tests of `vz_core` and the Python
 | `review/other-format.json` | a review file of another format: skipped, not refused |
 | `board/ok.board.toml`, `board/ok.diagram.toml`, `board/ok.md` | valid; a board snapshot, a diagram file drawing it and a page with board blocks, each with every key; Rust tests only |
 | `board/err-<kind>[-case].board.toml`, `.diagram.toml`, `.md` | refused with the error of that kind; a diagram or a block that reads is refused when resolved against `ok.board.toml` and `ok.diagram.toml` |
+| `geometry/<name>.svg` with `<name>.txt` | an SVG and the dump of what the geometry reader makes of it (one line per item with its box, per unmeasured element); Rust tests only |
+| `geometry/err-<kind>.svg` with `.txt` | a text that is no SVG: the dump is the error line |
 | `frame/ok.toml` | valid; a frame file (`book_checks.toml`) with every key; Rust tests only, no extension reads it |
 
 Error kinds:

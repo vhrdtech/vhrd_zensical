@@ -1,0 +1,19 @@
+view 0.00 0.00 100.00 100.00
+10 Rect 0.00 0.00 1.00 2.00
+18 Rect 0.00 0.00 1.00 1.00
+3 unmeasured path: an arc
+4 unmeasured rect: a rect without a width in px
+5 unmeasured rect: a rect without a height in px
+6 unmeasured circle: a negative size
+7 unmeasured use: a use is not followed
+8 unmeasured image: an image has no known size
+9 unmeasured rect: a transform other than translate, scale and matrix
+9 unmeasured text: a transform other than translate, scale and matrix
+10 unmeasured circle: a circle or ellipse under a rotating or skewing matrix
+11 unmeasured text: a tspan moved without an x
+12 unmeasured text: a text position that is no list of one px number
+13 unmeasured text: a font-size that is no number of px
+14 unmeasured polyline: points of an odd count of numbers
+15 unmeasured path: path data that does not start with a move
+16 unmeasured path: path data it cannot read
+17 unmeasured rect: a transform argument that is no number

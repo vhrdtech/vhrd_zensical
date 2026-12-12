@@ -7,6 +7,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Added
 
 - Board diagram formats in `vz_core::board`: snapshot, diagram file, `/// board` page block with a `fig:` label, view selection (BOARD-1).
+- `vz_core::svg_geometry` reads the box of each shape and text of an SVG; what it cannot measure is listed (FRAME-5).
 
 ## [0.9.0] - 2026-12-12
 

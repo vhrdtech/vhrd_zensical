@@ -1,0 +1,19 @@
+<svg viewBox="0 0 100 100">
+<defs><rect width="9" height="9"/></defs>
+<path d="M0 0 A5 5 0 0 1 10 10"/>
+<rect width="3em" height="4"/>
+<rect width="5"/>
+<circle r="-1"/>
+<use href="#a"/>
+<image href="a.png"/>
+<g transform="rotate(30)"><rect width="1" height="1"/><text x="0" y="0">in</text></g>
+<g transform="matrix(1 1 0 1 0 0)"><circle r="2"/><rect width="1" height="1"/></g>
+<text x="0" y="0">A<tspan dy="4">B</tspan></text>
+<text x="1 2" y="0">C</text>
+<text x="0" y="0" font-size="2em">D</text>
+<polyline points="1 2 3"/>
+<path d="L 1 1"/>
+<path d="M 1"/>
+<rect width="1" height="1" transform="translate(a)"/>
+<g><rect width="1" height="1"/></g>
+</svg>
