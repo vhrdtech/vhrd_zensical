@@ -1,0 +1,5 @@
+format = 1
+board = "ok.board.toml"
+
+[elements]
+power = { room = "Power", shape = "box" }

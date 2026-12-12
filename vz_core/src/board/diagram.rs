@@ -11,6 +11,7 @@
 //!
 //! [elements]                          # a footprint by its reference, or a region by its label
 //! J401 = { label = "USB-C receptacle", note = "to your computer" }
+//! SW1 = { label = "Reset", shape = "button" }   # how a part is drawn; default: told from its footprint
 //! hub = { block = "USB Hub", label = "USB hub" }
 //! power = { room = "Power" }
 //!
@@ -19,7 +20,7 @@
 //!
 //! [views.power]                       # a named view; every key optional
 //! sides = ["front"]
-//! show = ["power", "connectors"]      # only these; default: the blocks, the connectors and every element
+//! show = ["power", "connectors"]      # only these; default: every element, the connectors when none
 //! hide = ["J101"]
 //! dim = ["usb"]
 //! highlight = ["Q201"]
@@ -102,6 +103,24 @@ pub struct Element {
     pub note: Option<String>,
     /// What on the board it is
     pub target: Target,
+    /// How a footprint is drawn; none: the renderer tells it from the footprint
+    pub shape: Option<Shape>,
+}
+
+/// How a figure draws a part
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Shape {
+    /// A rounded box of its body
+    Box,
+    /// A connector's shell: its body's outline, square-cornered
+    Shell,
+    /// A connector's pads, a dot each
+    Pads,
+    /// A small filled dot, as an LED
+    Led,
+    /// A circle the size of its body, as a push button
+    Button,
 }
 
 /// What on the board an element is
@@ -198,6 +217,7 @@ struct RawElement {
     note: Option<String>,
     room: Option<String>,
     block: Option<String>,
+    shape: Option<Shape>,
 }
 
 #[derive(Deserialize)]
@@ -271,6 +291,11 @@ pub enum DiagramError {
         /// The group
         group: String,
     },
+    /// A `shape` on a region element
+    RegionShape {
+        /// The element
+        element: String,
+    },
     /// A `turn` other than 0, 90, 180 or 270
     Turn {
         /// As written
@@ -316,6 +341,10 @@ impl fmt::Display for DiagramError {
                 write!(f, "{at}: a side list names front, back or both, each once")
             }
             Self::EmptyGroup { group } => write!(f, "group \"{group}\" has no members"),
+            Self::RegionShape { element } => write!(
+                f,
+                "element \"{element}\": a shape draws a footprint, not a region"
+            ),
             Self::Turn { found } => write!(
                 f,
                 "turn = {}: the board turns by 0, 90, 180 or 270 degrees",
@@ -614,8 +643,10 @@ impl Diagram {
 
     /// The default drawing: every block region, every connector, every element
     fn default_items(&self, snapshot: &Snapshot) -> BTreeSet<Item> {
-        let mut out = Self::set(snapshot, "blocks");
-        out.extend(Self::set(snapshot, "connectors"));
+        if self.elements.is_empty() {
+            return Self::set(snapshot, "connectors");
+        }
+        let mut out = BTreeSet::new();
         for name in self.elements.keys() {
             out.extend(self.member(snapshot, name));
         }
@@ -788,10 +819,16 @@ fn element(name: &str, raw: RawElement) -> Result<Element, DiagramError> {
         (None, Some(block)) => Target::Region(Layer::Blocks, block),
         (None, None) => Target::Footprint,
     };
+    if raw.shape.is_some() && target != Target::Footprint {
+        return Err(DiagramError::RegionShape {
+            element: name.to_owned(),
+        });
+    }
     Ok(Element {
         label: raw.label,
         note: raw.note,
         target,
+        shape: raw.shape,
     })
 }
 
@@ -822,7 +859,7 @@ mod tests {
     }
 
     #[test]
-    fn the_default_draws_blocks_connectors_and_elements() {
+    fn the_default_draws_the_elements_or_else_the_connectors() {
         let d = diagram("[elements]\nU1 = { label = \"MCU\" }\npower = { room = \"Power\" }\n");
         assert_eq!(d.check(&snapshot()), []);
         let s = d.select(&snapshot(), None, &Lists::default()).unwrap();
@@ -830,13 +867,15 @@ mod tests {
         let items: Vec<&Item> = s.items.keys().collect();
         assert_eq!(
             items,
-            [
-                &fp("J1"),
-                &fp("J2"),
-                &fp("U1"),
-                &Item::Region(Layer::Rooms, "Power".to_owned()),
-                &Item::Region(Layer::Blocks, "USB Hub".to_owned()),
-            ]
+            [&fp("U1"), &Item::Region(Layer::Rooms, "Power".to_owned())]
+        );
+        let bare = diagram("");
+        let all = bare.select(&snapshot(), None, &Lists::default()).unwrap();
+        let items: Vec<&Item> = all.items.keys().collect();
+        assert_eq!(
+            items,
+            [&fp("J1"), &fp("J2")],
+            "without elements: the connectors"
         );
         assert!(s.items.values().all(|l| *l == Look::Plain));
         let (name, e) = d.element_of(&fp("U1")).unwrap();

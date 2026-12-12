@@ -154,9 +154,9 @@ fn a_view_selects_what_it_names() {
             fp("J2"),
             fp("U1"),
             region(Layer::Rooms, "Power"),
-            region(Layer::Blocks, "MCU"),
             region(Layer::Blocks, "USB Hub"),
-        ]
+        ],
+        "the elements: an unnamed block is not drawn"
     );
     let power = d.select(&s, Some("power"), &Lists::default()).unwrap();
     assert_eq!(power.sides, [Side::Front]);
@@ -184,6 +184,7 @@ fn every_diagram_error_fixture_fails_with_its_kind() {
         "sides",
         "empty-group",
         "turn",
+        "region-shape",
         "unknown",
         "no-footprint",
         "no-region",
@@ -204,6 +205,7 @@ fn every_diagram_error_fixture_fails_with_its_kind() {
             Err(DiagramError::Sides { .. }) => "sides",
             Err(DiagramError::EmptyGroup { .. }) => "empty-group",
             Err(DiagramError::Turn { .. }) => "turn",
+            Err(DiagramError::RegionShape { .. }) => "region-shape",
             Ok(d) => match d.check(&s).as_slice() {
                 [problem] => resolve_kind(problem),
                 problems => panic!("{}: {problems:?}", path.display()),
