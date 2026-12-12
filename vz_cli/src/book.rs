@@ -83,6 +83,8 @@ pub(crate) struct Book {
     pub(crate) extra_css: Vec<String>,
     /// `extra_javascript`: the scripts the book registers, as written
     pub(crate) extra_javascript: Vec<String>,
+    /// `theme.font.text`: the font of the page's text; `None` is Zensical's own
+    pub(crate) text_font: Option<String>,
     /// `theme.features`: the theme features the book turns on
     pub(crate) features: Vec<String>,
     /// `nav`: the pages in click order, as written; empty when the book names none
@@ -144,6 +146,14 @@ impl Book {
             .and_then(Value::as_table)
             .map(|t| strings(t, "features"))
             .unwrap_or_default();
+        let text_font = project
+            .get("theme")
+            .and_then(Value::as_table)
+            .and_then(|t| t.get("font"))
+            .and_then(Value::as_table)
+            .and_then(|t| t.get("text"))
+            .and_then(Value::as_str)
+            .map(str::to_owned);
         let social = project
             .get("extra")
             .and_then(Value::as_table)
@@ -170,6 +180,7 @@ impl Book {
             comments,
             extra_css: strings(project, "extra_css"),
             extra_javascript: strings(project, "extra_javascript"),
+            text_font,
             features,
             nav: project
                 .get("nav")
@@ -192,6 +203,11 @@ impl Book {
     /// Whether the book turns on the Markdown extension `id`
     pub(crate) fn has_extension(&self, id: &str) -> bool {
         self.markdown_extensions.contains_key(id)
+    }
+
+    /// The fonts the book's figures are measured in, picked by `theme.font.text`
+    pub(crate) fn fonts(&self) -> vz_core::font_metrics::BookFont {
+        vz_core::font_metrics::BookFont::new(self.text_font.as_deref())
     }
 
     /// A path relative to the docs folder, as a path relative to the root

@@ -57,7 +57,16 @@ mod tests {
             .collect();
         assert_eq!(
             names,
-            ["refs", "stamp", "assets", "prep", "check", "build", "serve"]
+            [
+                "refs",
+                "stamp",
+                "assets",
+                "prep",
+                "check",
+                "build",
+                "serve",
+                "font-tables"
+            ]
         );
     }
 

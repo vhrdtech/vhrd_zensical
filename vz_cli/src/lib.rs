@@ -9,6 +9,7 @@ mod book;
 mod build;
 mod check;
 mod comments;
+mod font_tables;
 mod home_link;
 mod links;
 mod listed;

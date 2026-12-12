@@ -20,7 +20,7 @@ Crates sit at the repo root.
 
 | Crate | Layer | What |
 |---|---|---|
-| `vz_core` | core | the book formats: glossary, abbreviations, extension settings, code index schema, stamp markers, the frame file and its check (figures too), the review file, the board diagram files; types and parsers, no I/O |
+| `vz_core` | core | the book formats: glossary, abbreviations, extension settings, code index schema, stamp markers, the frame file and its check (figures too), the review file, the board diagram files, the advance tables of the book fonts; types and parsers, no I/O |
 | `vz_refs` | model | the code index (a slim cargo workspace loader, the index over syn, file entries); code links and glossary terms resolved, their cards assembled; the proofread badge and marks; the CSS and scripts |
 | `vz_stamp` | model | the footer build stamp and its age script |
 | `vz_links` | model | the built site's links: an HTML scan, internal links and anchors resolved against `site_url`, outside links fetched with retries and a cache |
