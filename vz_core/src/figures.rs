@@ -230,11 +230,11 @@ impl fmt::Display for SvgError {
 impl std::error::Error for SvgError {}
 
 /// One tag of an SVG being read
-struct Tag<'a> {
-    name: &'a str,
-    attributes: Vec<(&'a str, &'a str, usize)>,
-    closes: bool,
-    empty: bool,
+pub(crate) struct Tag<'a> {
+    pub(crate) name: &'a str,
+    pub(crate) attributes: Vec<(&'a str, &'a str, usize)>,
+    pub(crate) closes: bool,
+    pub(crate) empty: bool,
 }
 
 /// Reads an SVG's colours, fonts and label (see [`Drawing`])
@@ -445,7 +445,11 @@ fn is_literal_colour(value: &str) -> bool {
 }
 
 /// A tag at the start of `text` (which starts with `<`), and its length; `None` when it is not closed
-fn parse_tag<'a>(text: &'a str, at: usize, lines: &LineIndex) -> Option<(Tag<'a>, usize)> {
+pub(crate) fn parse_tag<'a>(
+    text: &'a str,
+    at: usize,
+    lines: &LineIndex,
+) -> Option<(Tag<'a>, usize)> {
     let closes = text[1..].starts_with('/');
     let mut i = if closes { 2 } else { 1 };
     let name_len = text[i..]
@@ -505,19 +509,19 @@ fn parse_tag<'a>(text: &'a str, at: usize, lines: &LineIndex) -> Option<(Tag<'a>
 }
 
 /// The line of each byte offset of a text
-struct LineIndex {
+pub(crate) struct LineIndex {
     starts: Vec<usize>,
 }
 
 impl LineIndex {
-    fn new(text: &str) -> Self {
+    pub(crate) fn new(text: &str) -> Self {
         let mut starts = vec![0];
         starts.extend(text.match_indices('\n').map(|(i, _)| i + 1));
         Self { starts }
     }
 
     /// The line, counted from 1, of byte `offset`
-    fn line(&self, offset: usize) -> usize {
+    pub(crate) fn line(&self, offset: usize) -> usize {
         self.starts.partition_point(|start| *start <= offset)
     }
 }

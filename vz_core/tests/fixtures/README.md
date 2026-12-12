@@ -10,6 +10,8 @@ The book formats' test files, read by the Rust tests of `vz_core` and the Python
 | `sources/ok.toml` | valid; the sources file layout's snapshot |
 | `review/ok.json` | valid; the review file layout's snapshot |
 | `review/other-format.json` | a review file of another format: skipped, not refused |
+| `geometry/<name>.svg` with `<name>.txt` | an SVG and the dump of what the geometry reader makes of it (one line per item with its box, per unmeasured element); Rust tests only |
+| `geometry/err-<kind>.svg` with `.txt` | a text that is no SVG: the dump is the error line |
 | `frame/ok.toml` | valid; a frame file (`book_checks.toml`) with every key; Rust tests only, no extension reads it |
 
 Error kinds:

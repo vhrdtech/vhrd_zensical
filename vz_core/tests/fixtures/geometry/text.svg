@@ -1,0 +1,12 @@
+<svg viewBox="0 0 200 100">
+<text x="10" y="20">Plain</text>
+<text x="100" y="40" text-anchor="middle" class="small">Small &amp; mid</text>
+<text x="190" y="60" text-anchor="end" class="strong">End</text>
+<text x="10" y="80" class="mono">a  b
+   c</text>
+<text x="10" y="90">One <tspan class="mono">two</tspan> three</text>
+<text x="10" y="30" font-size="20" font-weight="bold">Big</text>
+<text x="10" y="50">Line<tspan x="10" dy="14">Next &#65;</tspan></text>
+<text x="10" y="70"> </text>
+<g transform="translate(0 5)" class="mono"><text x="1" y="10" class="small">In g</text></g>
+</svg>

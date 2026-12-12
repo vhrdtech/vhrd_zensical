@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- `vz_core::svg_geometry` reads the box of each shape and text of an SVG; what it cannot measure is listed (FRAME-5).
+
 ## [0.8.0] - 2026-12-11
 
 ### Added

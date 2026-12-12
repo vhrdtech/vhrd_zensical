@@ -6,6 +6,7 @@
 //!   [`ext::ExtConfig`] so each caller brings its own configuration tree.
 //! - [`frame`]: `book_checks.toml`, the book's reading ramp and waived fences, and the check of a nav against it.
 //! - [`figures`]: the SVGs a page shows, and what keeps one from following the page's scheme.
+//! - [`svg_geometry`]: the boxes of a figure's elements, read from its SVG.
 //! - [`casts`]: the terminal recordings a page shows, with their transcripts, and a recording's header.
 //! - [`comments`]: `extra.vz_comments`, where a reader's comment on a selection goes, and the comments extension's id.
 //! - [`code_index`]: the code index's JSON types and their layout version [`code_index::FORMAT`].
@@ -27,6 +28,7 @@ pub mod glossary;
 pub mod review;
 pub mod sources;
 pub mod stamp;
+pub mod svg_geometry;
 
 /// Bytes of a book format's file or a page at most; a caller reads at most one byte more, and a longer text
 /// is refused by the parser

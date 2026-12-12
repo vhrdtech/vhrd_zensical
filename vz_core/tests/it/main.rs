@@ -300,3 +300,74 @@ abbr = {}
     assert_eq!(c.on_crates_io, ["tape-core"]);
     assert!(ext.contains_key(CODE_REFS_EXTENSION));
 }
+
+mod svg_geometry {
+    use super::{fixtures, read};
+    use std::fmt::Write;
+    use vz_core::svg_geometry::{self, TextMetrics};
+
+    /// Half a size per character; the code font 0.6, bold 1.2 times wider
+    struct Fixed;
+
+    impl TextMetrics for Fixed {
+        fn advance(&self, text: &str, font_px: f64, bold: bool, mono: bool) -> f64 {
+            let per = if mono { 0.6 } else { 0.5 };
+            let chars = f64::from(u32::try_from(text.chars().count()).expect("a short text"));
+            chars * font_px * per * if bold { 1.2 } else { 1.0 }
+        }
+    }
+
+    /// A reading as lines: the view box, each item with its box, each unmeasured element
+    pub(super) fn dump(text: &str) -> String {
+        let geometry = match svg_geometry::read(text, &Fixed) {
+            Ok(g) => g,
+            Err(e) => return format!("error {e}\n"),
+        };
+        let mut out = String::new();
+        if let Some(v) = geometry.view_box {
+            writeln!(out, "view {:.2} {:.2} {:.2} {:.2}", v.x0, v.y0, v.x1, v.y1)
+                .expect("a String takes writes");
+        }
+        for item in &geometry.items {
+            let b = item.bounds;
+            write!(
+                out,
+                "{} {:?} {:.2} {:.2} {:.2} {:.2}",
+                item.line, item.shape, b.x0, b.y0, b.x1, b.y1
+            )
+            .expect("a String takes writes");
+            if let Some(t) = &item.text {
+                write!(
+                    out,
+                    " {:?} px {:.2}{}{}",
+                    t.content,
+                    t.font_px,
+                    if t.bold { " bold" } else { "" },
+                    if t.mono { " mono" } else { "" }
+                )
+                .expect("a String takes writes");
+            }
+            out.push('\n');
+        }
+        for u in &geometry.unmeasured {
+            writeln!(out, "{} unmeasured {}: {}", u.line, u.element, u.why)
+                .expect("a String takes writes");
+        }
+        out
+    }
+
+    #[test]
+    fn every_geometry_fixture_reads_as_its_expected_dump() {
+        let dir = fixtures("geometry");
+        let mut count = 0;
+        for entry in std::fs::read_dir(&dir).expect("the fixtures folder is there") {
+            let path = entry.expect("an entry").path();
+            if path.extension().is_some_and(|e| e == "svg") {
+                let expected = read(&path.with_extension("txt"));
+                assert_eq!(dump(&read(&path)), expected, "{}", path.display());
+                count += 1;
+            }
+        }
+        assert!(count >= 8, "{count} geometry fixtures");
+    }
+}
