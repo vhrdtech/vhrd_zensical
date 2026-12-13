@@ -9,6 +9,7 @@ DEFAULT_GLOSSARY_PAGE: str
 DEFAULT_CODE_INDEX: str
 DEFAULT_ABBREVIATIONS: str
 DEFAULT_REVIEW: str
+DEFAULT_BOARDS: str
 DEFAULT_CARD_LINES_MAX: int
 DEFAULT_CARD_DOC_CHARS_MAX: int
 
@@ -20,6 +21,7 @@ class CodeRefError(RefError): ...
 class AbbreviationError(RefError): ...
 class ReviewError(RefError): ...
 class CastError(RefError): ...
+class BoardError(RefError): ...
 class NumberError(RefError): ...
 class CommentsError(RefError): ...
 
@@ -88,6 +90,10 @@ def expand_casts(lines: list[str], docs: str, page: str, url: str | None = None)
 def render_ansi(html: str, page: str) -> str:
     """A page's HTML with the terminal escapes in its code blocks written as styled spans; ``page`` names the page
     in the error"""
+
+def board_svg(lines: list[str], folder: str, page: str, text_font: str | None = None) -> list[str]:
+    """A page's lines with each ``/// board`` block written as its figure, an SVG of the view; the diagram files are
+    in ``folder``, from the project root, and the labels are measured in ``text_font``, the ``theme.font.text``"""
 
 LABEL_KINDS: list[str]
 NUMBER_REF_CLASS: str

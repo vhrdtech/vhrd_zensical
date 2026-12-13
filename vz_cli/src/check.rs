@@ -1,11 +1,12 @@
 //! `vz check`: the book's frame against its `book_checks.toml` ([`vz_core::frame`]): the nav in level order, a
 //! level on every page, no page twice, no bare `rust` fence beyond the waived counts, no stale generated output,
 //! figures that follow the page's scheme (inlined, classes only, labelled) unless waived, the layout rules of every
-//! inlined figure ([`vz_figures`], measured in the book's font) unless waived, terminal recordings whose
-//! recording and transcript are there, numbered figures, tables and recordings with labels unique in the book and
-//! references to labels that exist, and the numbers extension on when a page uses them; `extra.vz_social` and `extra.vz_comments` settings that cannot work; a feature in use whose
-//! stylesheet or script `extra_css` or `extra_javascript` does not list. With `--links`, the built site's links
-//! too ([`crate::links`]).
+//! inlined figure ([`vz_figures`], measured in the book's font) unless waived, board diagram blocks that draw
+//! ([`crate::boards`]) and keep the same layout rules, terminal recordings whose recording and transcript are
+//! there, numbered figures, tables and recordings with labels unique in the book and references to labels that
+//! exist, and the numbers and boards extensions on when a page uses them; `extra.vz_social` and
+//! `extra.vz_comments` settings that cannot work; a feature in use whose stylesheet or script `extra_css` or
+//! `extra_javascript` does not list. With `--links`, the built site's links too ([`crate::links`]).
 //! Pages are read from the docs folder, so a book that copies pages from other repositories assembles them first;
 //! a page its sources file lists is a copy, and one of a source the book does not pin (`pinned = false`) may hold
 //! fewer bare fences than waived.
@@ -45,7 +46,7 @@ struct Args {
 pub(crate) fn command() -> Command {
     <Args as clap::Args>::augment_args(
         Command::new("check")
-            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files, figures and their layout, recordings, numbered items; --links: the built site's links")
+            .about("Check the book's frame: nav level order, levels, bare rust fences, generated files, figures and their layout, board diagrams, recordings, numbered items; --links: the built site's links")
             .display_order(45),
     )
     .after_help(
@@ -153,7 +154,8 @@ pub(crate) fn run(matches: &ArgMatches) -> Result<Exit, Box<dyn Error>> {
 type CheckedFiles = (Written, Written);
 
 /// Checks the frame of the book at `root`: what was checked, for the report, every problem found, and the layout
-/// problems of its figures with the pages that number items or refer to them while the numbers extension is off
+/// problems of its figures with the board blocks that cannot be drawn and the pages that use the boards or the
+/// numbers extension while it is off
 fn check(root: &Path) -> Result<(CheckedFiles, Vec<Problem>, Vec<String>), CheckError> {
     let book = Book::read(root).map_err(CheckError::Book)?;
     let path = root.join(frame::FILE);
@@ -163,17 +165,23 @@ fn check(root: &Path) -> Result<(CheckedFiles, Vec<Problem>, Vec<String>), Check
         return Err(CheckError::NoNav);
     }
     let nav = Nav::from_toml(&book.nav).map_err(CheckError::Nav)?;
-    let sources = sources(root, &book)?;
-    let generated = generated(&book)?;
+    let settings = book.settings().map_err(CheckError::Settings)?;
+    let sources = sources(root, settings.code_refs)?;
+    let mut generated = generated(&book)?;
     let mut files = BookFiles {
         docs: docs_folder(&book).to_owned(),
         book: &book,
         sources: sources.as_ref(),
     };
+    let boards = crate::boards::find(&book, &nav, settings.boards.as_ref(), &mut files);
+    // a generated snapshot a block draws is in use, though no page includes it
+    generated.retain(|file| !boards.files.contains(file));
     let found = frame::check(&checks, &nav, &mut files, &generated);
-    let layout =
-        vz_figures::check_book(&found.inlined, &book.fonts(), &checks.figure_layout_waivers);
-    let mut extra: Vec<String> = layout.problems.iter().map(ToString::to_string).collect();
+    let mut figures = found.inlined;
+    figures.extend(boards.drawn);
+    let layout = vz_figures::check_book(&figures, &book.fonts(), &checks.figure_layout_waivers);
+    let mut extra = boards.problems;
+    extra.extend(layout.problems.iter().map(ToString::to_string));
     if !book.has_extension(numbers::EXTENSION) {
         extra.extend(unnumbered(&nav, &mut files));
     }
@@ -233,9 +241,11 @@ fn unnumbered(nav: &Nav, files: &mut BookFiles<'_>) -> Vec<String> {
 }
 
 /// The sources file the code link extension names, when it does
-fn sources(root: &Path, book: &Book) -> Result<Option<Sources>, CheckError> {
-    let settings = book.settings().map_err(CheckError::Settings)?;
-    let Some(file) = settings.code_refs.and_then(|c| c.sources) else {
+fn sources(
+    root: &Path,
+    code_refs: Option<vz_core::ext::CodeRefsSettings>,
+) -> Result<Option<Sources>, CheckError> {
+    let Some(file) = code_refs.and_then(|c| c.sources) else {
         return Ok(None);
     };
     vz_refs::sources::read(&root.join(&file), &file)
@@ -257,17 +267,19 @@ impl Files for BookFiles<'_> {
     }
 
     fn page(&mut self, page: &str) -> Result<Option<Page>, String> {
-        Ok(read_text(&self.book.docs(page))?.map(|text| Page {
-            text,
-            unpinned: self
-                .sources
-                .and_then(|s| s.source_of(page))
-                .is_some_and(|source| !source.pinned),
-        }))
+        Ok(
+            vz_refs::read::optional(&self.book.docs(page))?.map(|text| Page {
+                text,
+                unpinned: self
+                    .sources
+                    .and_then(|s| s.source_of(page))
+                    .is_some_and(|source| !source.pinned),
+            }),
+        )
     }
 
     fn file(&mut self, path: &str) -> Result<Option<String>, String> {
-        read_text(&self.book.root.join(path))
+        vz_refs::read::optional(&self.book.root.join(path))
     }
 
     fn first_line(&mut self, path: &str) -> Result<Option<String>, String> {
@@ -279,15 +291,6 @@ impl Files for BookFiles<'_> {
 fn first_line(path: &Path) -> Result<Option<String>, String> {
     match vz_refs::read::first_line(path, casts::HEADER_BYTES_MAX as u64) {
         Ok(line) => Ok(Some(line)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e.to_string()),
-    }
-}
-
-/// A page's or figure's text: `Ok(None)` when it is not there
-fn read_text(path: &Path) -> Result<Option<String>, String> {
-    match vz_refs::read::text(path, vz_core::FILE_BYTES_MAX as u64) {
-        Ok(text) => Ok(Some(text)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
     }

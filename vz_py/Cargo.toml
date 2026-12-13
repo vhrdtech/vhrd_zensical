@@ -17,6 +17,7 @@ crate-type = ["cdylib"]
 pyo3.workspace = true
 vz_cli.workspace = true
 vz_core.workspace = true
+vz_diagram.workspace = true
 vz_refs.workspace = true
 
 [lints]

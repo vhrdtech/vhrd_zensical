@@ -1029,6 +1029,7 @@ dependencies = [
  "vc_ui",
  "vz_board",
  "vz_core",
+ "vz_diagram",
  "vz_figures",
  "vz_links",
  "vz_refs",
@@ -1078,6 +1079,7 @@ dependencies = [
  "pyo3",
  "vz_cli",
  "vz_core",
+ "vz_diagram",
  "vz_refs",
 ]
 

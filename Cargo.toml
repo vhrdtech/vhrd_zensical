@@ -95,6 +95,7 @@ vc_ui = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false
 vz_board = { path = "vz_board" }
 vz_cli = { path = "vz_cli" }
 vz_core = { path = "vz_core" }
+vz_diagram = { path = "vz_diagram" }
 vz_figures = { path = "vz_figures" }
 vz_links = { path = "vz_links" }
 vz_refs = { path = "vz_refs" }

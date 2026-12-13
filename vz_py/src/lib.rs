@@ -5,8 +5,10 @@
 //! `vz_cli` as the package's Markdown extensions, at one version. The extensions resolve their references and
 //! build their cards through the module `refs`, show a page's proofreading through `review`, its terminal
 //! recordings through `casts`, its numbered figures and references to them through `numbers` and its blocks'
-//! sources for comments through `comments`, all over `vz_refs`.
+//! sources for comments through `comments`, all over `vz_refs`, and draw its board diagrams through `boards`, over
+//! `vz_diagram`.
 
+mod boards;
 mod casts;
 mod comments;
 mod numbers;
@@ -38,5 +40,6 @@ fn vz_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     review::register(m)?;
     comments::register(m)?;
     numbers::register(m)?;
-    casts::register(m)
+    casts::register(m)?;
+    boards::register(m)
 }

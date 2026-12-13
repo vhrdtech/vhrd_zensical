@@ -5,10 +5,10 @@
 use crate::book::Book;
 use vz_core::casts;
 use vz_core::comments;
-use vz_core::ext::REVIEW_EXTENSION;
+use vz_core::ext::{BOARDS_EXTENSION, REVIEW_EXTENSION};
 use vz_refs::assets::{
-    Asset, CASTS_CSS, CASTS_SCRIPT, COMMENTS_CSS, COMMENTS_SCRIPT, REVIEW_CSS, REVIEW_SCRIPT,
-    SEARCH_CLEAR_CSS, SEARCH_CLEAR_SCRIPT,
+    Asset, CASTS_CSS, CASTS_SCRIPT, COMMENTS_CSS, COMMENTS_SCRIPT, FIGURES_CSS, REVIEW_CSS,
+    REVIEW_SCRIPT, SEARCH_CLEAR_CSS, SEARCH_CLEAR_SCRIPT,
 };
 
 /// The theme feature that marks a search result's words, which the search clear button removes
@@ -21,7 +21,8 @@ struct Feature {
     /// Whether the book does
     on: bool,
     css: Asset,
-    script: Asset,
+    /// `None`: the stylesheet is all it needs
+    script: Option<Asset>,
 }
 
 /// What the book turns on without listing its files, one line each
@@ -31,33 +32,42 @@ pub(crate) fn problems(book: &Book) -> Vec<String> {
             trigger: format!("extra.{}", comments::KEY),
             on: book.comments.is_some() || book.has_extension(comments::EXTENSION),
             css: COMMENTS_CSS,
-            script: COMMENTS_SCRIPT,
+            script: Some(COMMENTS_SCRIPT),
         },
         Feature {
             trigger: format!("\"{}\"", casts::EXTENSION),
             on: book.has_extension(casts::EXTENSION),
             css: CASTS_CSS,
-            script: CASTS_SCRIPT,
+            script: Some(CASTS_SCRIPT),
+        },
+        Feature {
+            trigger: format!("\"{BOARDS_EXTENSION}\""),
+            on: book.has_extension(BOARDS_EXTENSION),
+            css: FIGURES_CSS,
+            script: None,
         },
         Feature {
             trigger: format!("\"{REVIEW_EXTENSION}\""),
             on: book.has_extension(REVIEW_EXTENSION),
             css: REVIEW_CSS,
-            script: REVIEW_SCRIPT,
+            script: Some(REVIEW_SCRIPT),
         },
         Feature {
             trigger: format!("theme feature {SEARCH_HIGHLIGHT}"),
             on: book.features.iter().any(|f| f == SEARCH_HIGHLIGHT),
             css: SEARCH_CLEAR_CSS,
-            script: SEARCH_CLEAR_SCRIPT,
+            script: Some(SEARCH_CLEAR_SCRIPT),
         },
     ];
     let mut out = Vec::new();
     for f in features.iter().filter(|f| f.on) {
         for (asset, key, listed) in [
-            (f.css, "extra_css", &book.extra_css),
+            (Some(f.css), "extra_css", &book.extra_css),
             (f.script, "extra_javascript", &book.extra_javascript),
         ] {
+            let Some(asset) = asset else {
+                continue;
+            };
             if !listed
                 .iter()
                 .any(|l| l.trim_start_matches("./") == asset.path)
@@ -149,6 +159,16 @@ mod tests {
                 "{p:?}"
             );
         }
+    }
+
+    #[test]
+    fn boards_need_the_figures_stylesheet_and_no_script() {
+        let on = "[project.markdown_extensions]\n\"vhrd_zensical.boards\" = {}\n";
+        let listed = book(on, "\"stylesheets/vz-figures.css\"", "");
+        assert_eq!(problems_of(&listed), Vec::<String>::new());
+        let p = problems_of(&book(on, "", ""));
+        assert_eq!(p.len(), 1, "{p:?}");
+        assert!(p[0].contains("stylesheets/vz-figures.css"), "{p:?}");
     }
 
     #[test]

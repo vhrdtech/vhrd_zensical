@@ -6,6 +6,7 @@
 
 mod assets;
 mod board;
+mod boards;
 mod book;
 mod build;
 mod check;

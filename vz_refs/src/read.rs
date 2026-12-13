@@ -33,6 +33,20 @@ pub fn text(path: &Path, bytes_max: u64) -> std::io::Result<String> {
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
+/// The text of a page or a book format's file at `path`, bounded by [`vz_core::FILE_BYTES_MAX`]: `Ok(None)` when it
+/// is not there
+///
+/// # Errors
+///
+/// Why the file is there but does not read.
+pub fn optional(path: &Path) -> Result<Option<String>, String> {
+    match text(path, vz_core::FILE_BYTES_MAX as u64) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 /// The first line of the file at `path`, without its newline, at most `bytes_max` bytes and one more, so a caller
 /// sees a longer line as too long
 ///

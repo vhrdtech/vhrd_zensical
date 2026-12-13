@@ -75,6 +75,17 @@ def url(md: markdown.Markdown) -> str | None:
     return None
 
 
+def text_font(md: markdown.Markdown) -> str | None:
+    """The book's ``theme.font.text``, from Zensical's rendering context when it renders and the theme names a font"""
+    for p in md.preprocessors:
+        config = getattr(p, "config", None)
+        theme = config.get("theme") if isinstance(config, dict) else None
+        font = theme.get("font") if isinstance(theme, dict) else None
+        if isinstance(font, dict):
+            return font.get("text")
+    return None
+
+
 def where(md: markdown.Markdown, text: str) -> str:
     """`page:line` of the first line holding `text`"""
     page, docs = _context(md)

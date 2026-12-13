@@ -437,3 +437,143 @@ fn usage_errors_list_the_choices() {
     let bin = Path::new(env!("CARGO_BIN_EXE_vz"));
     vc_test::missing_choices_listed(bin, &vz_cli::command());
 }
+
+/// A book whose first page is `page`, the boards extension on or not, with the core crate's fixture diagram `ok` and
+/// a diagram `long` of the same board, whose one caption is too long for its leaders to keep apart
+fn board_book(name: &str, extension: bool, waived: &str, page: &str) -> PathBuf {
+    let dir = frame_book(
+        name,
+        r#"[{ "Basic" = ["a.md"] }, { "Advanced" = ["b.md"] }]"#,
+        waived,
+        &[("a.md", "basic", page), ("b.md", "advanced", "")],
+    );
+    let config = std::fs::read_to_string(dir.join("zensical.toml")).expect("the book was written");
+    let on = if extension {
+        "extra_css = [\"stylesheets/vz-figures.css\"]\n[project.markdown_extensions]\n\"vhrd_zensical.boards\" = {}\n\"vhrd_zensical.numbers\" = {}\n"
+    } else {
+        ""
+    };
+    std::fs::write(dir.join("zensical.toml"), config + on).expect("the scratch book is writable");
+    let figures = dir.join("docs/figures");
+    std::fs::create_dir_all(&figures).expect("the scratch book is writable");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../vz_core/tests/fixtures/board");
+    for file in ["ok.board.toml", "ok.diagram.toml"] {
+        std::fs::copy(fixtures.join(file), figures.join(file)).expect("the fixture copies");
+    }
+    std::fs::write(
+        figures.join("long.diagram.toml"),
+        "format = 1\nboard = \"ok.board.toml\"\nsides = [\"front\"]\n\n[elements]\n\
+         J1 = { label = \"USB-C receptacle for the computer that the board is programmed from and powered by\" }\n\
+         hub = { block = \"USB Hub\", label = \"USB hub\" }\npower = { room = \"Power\" }\n",
+    )
+    .expect("the scratch book is writable");
+    dir
+}
+
+#[test]
+fn check_draws_board_blocks_and_counts_them_with_the_figures() {
+    let page = "/// board | ok\n    view: back\n    caption: From below.\n    label: fig:back\n///\n\nSee [[fig:back]].\n\n/// board | ok\n///\n";
+    let dir = board_book("boards_ok", true, "", page);
+    let (code, stdout, stderr) = vz_check(&dir);
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+    assert!(stdout.contains("the layout of 2 figures"), "{stdout}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn check_fails_a_board_blocks_unknown_diagram_view_and_element() {
+    let page = "/// board | gone\n///\n\n/// board | ok\n    view: gone\n///\n\n/// board | ok\n    dim: Q9\n///\n";
+    let dir = board_book("boards_unknown", true, "", page);
+    let (code, stdout, stderr) = vz_check(&dir);
+    assert_eq!(code, Some(1), "{stdout}{stderr}");
+    assert_eq!(
+        stdout,
+        "problem a.md: line 7: `docs/figures/gone.diagram.toml`: no such file\n\
+         problem a.md: line 10: the diagram declares no view \"gone\"\n\
+         problem a.md: line 14: the block: \"Q9\" names no element, group, set (connectors, rooms, blocks) or footprint of the board\n"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn check_fails_a_view_that_breaks_a_layout_rule_until_waived() {
+    let page = "/// board | long\n///\n";
+    let dir = board_book("boards_layout", true, "", page);
+    let (code, stdout, stderr) = vz_check(&dir);
+    assert_eq!(code, Some(1), "{stdout}{stderr}");
+    let findings: Vec<&str> = stdout
+        .lines()
+        .map(|l| {
+            l.strip_prefix("problem a.md:7: board long: leader-near ")
+                .expect("every problem is the block's, by line and name")
+        })
+        .collect();
+    assert!(!findings.is_empty(), "{stdout}");
+    std::fs::remove_dir_all(&dir).unwrap();
+    // the same findings, waived by the page, the drawing, the rule and the items
+    let mut waivers = String::from("\n[figure_layout_waivers]\n");
+    for finding in findings {
+        let (items, _) = finding
+            .rsplit_once(": ")
+            .expect("a finding ends in its measure");
+        waivers += &format!("\"a.md: board long: leader-near {items}\" = \"a test\"\n");
+    }
+    let dir = board_book("boards_waived", true, &waivers, page);
+    let (code, stdout, stderr) = vz_check(&dir);
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn check_fails_a_board_block_while_the_extension_is_off() {
+    let dir = board_book("boards_off", false, "", "/// board | ok\n///\n");
+    let (code, stdout, _) = vz_check(&dir);
+    assert_eq!(code, Some(1), "{stdout}");
+    assert_eq!(
+        stdout,
+        "problem a.md: shows a board diagram, but \"vhrd_zensical.boards\" is not in markdown_extensions\n"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn check_takes_a_generated_snapshot_a_block_draws_as_used() {
+    let dir = board_book(
+        "boards_generated",
+        true,
+        "",
+        "/// board | made\n    view: back\n///\n",
+    );
+    let figures = dir.join("docs/figures");
+    let generated = dir.join("docs/generated");
+    std::fs::create_dir_all(&generated).unwrap();
+    std::fs::rename(
+        figures.join("ok.board.toml"),
+        generated.join("ok.board.toml"),
+    )
+    .unwrap();
+    std::fs::rename(
+        figures.join("ok.diagram.toml"),
+        generated.join("made.diagram.toml"),
+    )
+    .unwrap();
+    let config = std::fs::read_to_string(dir.join("zensical.toml")).unwrap();
+    std::fs::write(
+        dir.join("zensical.toml"),
+        config.replace(
+            "\"vhrd_zensical.boards\" = {}",
+            "\"vhrd_zensical.boards\" = { folder = \"docs/generated\" }",
+        ),
+    )
+    .unwrap();
+    let (code, stdout, stderr) = vz_check(&dir);
+    assert_eq!(code, Some(0), "{stdout}{stderr}");
+    std::fs::write(generated.join("orphan.board.toml"), "").unwrap();
+    let (code, stdout, _) = vz_check(&dir);
+    assert_eq!(code, Some(1), "{stdout}");
+    assert_eq!(
+        stdout,
+        "problem docs/generated/orphan.board.toml: no page in the nav includes it\n"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
