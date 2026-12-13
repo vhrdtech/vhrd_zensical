@@ -385,7 +385,7 @@ The extension marks each block with its source, and the script reads the mark:
 
 ## Board diagrams
 
-A board diagram is a figure of a circuit board drawn from its KiCad layout: the board's shape, its connectors, the parts the text talks about, and the functional blocks marked on the board. Three files describe one diagram. Each file has one owner, so a change to the board, to the book's wording, or to one page touches one file. The status of the commands and the rendering is in [FEATURES.md](FEATURES.md) (BOARD-1).
+A board diagram is a figure of a circuit board drawn from its KiCad layout: the board's shape, its connectors, the parts the text talks about, and the functional blocks marked on the board. Three files describe one diagram. Each file has one owner, so a change to the board, to the book's wording, or to one page touches one file.
 
 | File | Written by | Holds |
 |---|---|---|
@@ -524,6 +524,43 @@ The figure draws the board's outline on each side, then the items that the view 
 The `caption` is one line under the figure. The `label` is a figure label such as `fig:vbus-path`: it numbers the board as a figure, and `[[fig:vbus-path]]` in the text refers to it, as described in [Numbered figures, tables and recordings](#numbered-figures-tables-and-recordings).
 
 The kit refuses a snapshot or a diagram file that does not read, a diagram file whose names the snapshot does not resolve, and a block that names an unknown view or name. The formats' reference is `vz_core::board`, and the files in `vz_core/tests/fixtures/board` show every key.
+
+### Turning on board blocks
+
+The `vhrd_zensical.boards` extension replaces each `/// board` block with its figure, an SVG inside the page. The book turns it on and lists the stylesheet that `vz prep` and `vz assets` write:
+
+```toml
+[project]
+extra_css = ["stylesheets/vz-figures.css"]
+watch = ["docs/figures"]             # `vz serve` draws the pages again when a diagram changes
+
+[project.markdown_extensions.md_in_html]
+[project.markdown_extensions."vhrd_zensical.boards"]
+folder = "docs/figures"              # where the diagram files are, from the project root; this is the default
+```
+
+- Without the `watch` line, `vz serve` shows a changed diagram or snapshot only after the page itself changes. `vz build` always reads the files again.
+- A label needs the numbers extension too, as described in [Numbered figures, tables and recordings](#numbered-figures-tables-and-recordings).
+- Write the block on the page itself. The build also draws a block in a file that the page includes, but `vz check` does not see it.
+
+### Checking board blocks
+
+`vz check` draws every block of the pages in the nav, in the same way as the build. It fails:
+
+- A block that does not read, or that names an unknown diagram, view, or element
+- A snapshot or a diagram file that is missing or does not read
+- A part named by itself, such as `J101`, that lies on a side the view does not draw
+- A drawing that breaks a layout rule, such as two captions over each other or two leaders too close together
+- A page with a block while the extension is off
+
+A layout finding names the page, the line of the block, and what the block draws. To keep a drawing as it is, add the finding without its line and its measure to `book_checks.toml`, with the reason:
+
+```toml
+[figure_layout_waivers]
+"guide/power.md: board b153, view power: leader-near the leader of 'USB hub' / the leader of 'Reset'" = "both are short"
+```
+
+When a page shows the same view more than once, the name of the second drawing ends in `(2)`. A waiver that matches no finding fails the check, so the list only shrinks.
 
 ## Layout
 

@@ -25,6 +25,7 @@ Crates sit at the repo root.
 | `vz_stamp` | model | the footer build stamp and its age script |
 | `vz_figures` | model | the layout rules of a book's figures over `vz_core::svg_geometry`: text overlap and crossing, off-canvas, near-miss, crowded; waivers by fingerprint |
 | `vz_links` | model | the built site's links: an HTML scan, internal links and anchors resolved against `site_url`, outside links fetched with retries and a cache |
+| `vz_diagram` | model | board diagrams drawn as SVG figures, their layout checked, and a page's `/// board` blocks replaced by them; files are read through the caller |
 | `vz_board` | model | `vz board pull`: a board snapshot from a `.kicad_pcb` through better_erc's reader |
 | `vz_cli` | app | the `vz` command: a library (`vz_cli::main`) and a thin binary |
 | `vz_py` | app | the extension module `vhrd_zensical._vz` and the Python package in `vz_py/python/vhrd_zensical`: thin adapters over `_vz` |
@@ -64,7 +65,7 @@ The map in `spirit_level.toml` is the source of truth for layers; `spl check` en
 
 ## 7. FEATURES.md and CHANGELOG.md
 
-- FEATURES.md is the only status tracker, ids per area (`REFS`, `STAMP`, `LEX`, `PKG`, `FRAME`, `REVIEW`, `THEME`, `SOCIAL`, `CAST`, `COMMENT`, `BOARD`). Name ids with a slug when talking to people: `PKG-1 one-wheel`. New ids: `tpm work claim AREA --repo vhrd_zensical`.
+- FEATURES.md is the only status tracker, ids per area (`REFS`, `STAMP`, `LEX`, `PKG`, `FRAME`, `REVIEW`, `THEME`, `SOCIAL`, `CAST`, `COMMENT`, `BOARD`). Name ids with a slug when talking to people: `PKG-1 one-wheel`. New ids: `perch id AREA`.
 - CHANGELOG.md: entries under `## [Unreleased]` (`### Added`, `### Changed`, `### Fixed`, `### Removed`), one line each, with the id.
 - A branch never touches the version. A release bumps `[workspace.package] version` and tags `vX.Y.Z`; books pin the tag.
 - Design notes stay out of this repo.

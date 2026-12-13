@@ -2,7 +2,7 @@
 //! caller, its view selected and rendered, its figure written in place of the block.
 //!
 //! The build ([`Boards::expand`]) and `vz check` ([`Boards::draw`]) go through the same [`Boards`], so a page fails
-//! both on the same problem with the same words. The figure is HTML with `markdown="1"` (the `md_in_html`
+//! both on the same problem in the same words. The figure is HTML with `markdown="1"` (the `md_in_html`
 //! extension) for its caption; the SVG sits in it as raw HTML. A labelled block's figure has its label as `id` and
 //! always a `figcaption`, where the numbers extension puts its number.
 
@@ -111,6 +111,9 @@ impl std::error::Error for Problem {
     }
 }
 
+/// A block of a page and its figure, or why it cannot be drawn
+pub type DrawnBlock = (BoardBlock, Result<Figure, Problem>);
+
 /// A diagram file with the snapshot it draws, every name of the one found in the other
 struct Board {
     diagram: Diagram,
@@ -155,11 +158,7 @@ impl<'a> Boards<'a> {
     /// # Errors
     ///
     /// A block of the page does not read, so none of them is known.
-    pub fn draw(
-        &mut self,
-        page: &str,
-        text: &str,
-    ) -> Result<Vec<(BoardBlock, Result<Figure, Problem>)>, Problem> {
+    pub fn draw(&mut self, page: &str, text: &str) -> Result<Vec<DrawnBlock>, Problem> {
         let blocks = block::find(text).map_err(|e| Problem {
             page: page.to_owned(),
             line: e.line(),

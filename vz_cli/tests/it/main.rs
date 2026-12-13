@@ -511,13 +511,21 @@ fn check_fails_a_view_that_breaks_a_layout_rule_until_waived() {
     assert!(!findings.is_empty(), "{stdout}");
     std::fs::remove_dir_all(&dir).unwrap();
     // the same findings, waived by the page, the drawing, the rule and the items
-    let mut waivers = String::from("\n[figure_layout_waivers]\n");
-    for finding in findings {
-        let (items, _) = finding
-            .rsplit_once(": ")
-            .expect("a finding ends in its measure");
-        waivers += &format!("\"a.md: board long: leader-near {items}\" = \"a test\"\n");
-    }
+    let lines: String = findings
+        .iter()
+        .map(|finding| {
+            let (items, _) = finding
+                .rsplit_once(": ")
+                .expect("a finding ends in its measure");
+            [
+                "\"a.md: board long: leader-near ",
+                items,
+                "\" = \"a test\"\n",
+            ]
+            .concat()
+        })
+        .collect();
+    let waivers = format!("\n[figure_layout_waivers]\n{lines}");
     let dir = board_book("boards_waived", true, &waivers, page);
     let (code, stdout, stderr) = vz_check(&dir);
     assert_eq!(code, Some(0), "{stdout}{stderr}");

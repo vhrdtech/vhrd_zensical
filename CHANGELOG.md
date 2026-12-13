@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- The `vhrd_zensical.boards` extension shows `/// board` blocks as figures; `vz check` draws them and checks their layout (BOARD-4).
+
 ## [0.10.0] - 2026-12-13
 
 ### Added
