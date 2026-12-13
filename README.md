@@ -489,7 +489,7 @@ highlight = ["Q201"]
 
 An element without `room` or `block` is the footprint that its key names. A region element names every polygon with that label on its layer, on both sides.
 
-A footprint element's `shape` says how the figure draws its part: `box`, `shell` (its outline), `pads` (a dot per pad inside its body), `led` (its body filled), or `button` (a circle). Without it, the figure tells the shape from the footprint. Its `colour` fills the part, as an LED's light: `red`, `green`, `blue`, `amber`, `purple`, or `teal`. A name in a group, a view, or a page block is one of these:
+A footprint element's `shape` says how the figure draws its part: `box`, `shell` (its outline), `pads` (a dot per pad inside its body), `led` (its body filled), or `button` (a circle). Without it, the figure tells the shape from the footprint, and draws a button from its outline. Its `colour` fills the part, as an LED's light: `red`, `green`, `blue`, `amber`, `purple`, or `teal`. A name in a group, a view, or a page block is one of these:
 
 - An element.
 - A group. A group holds elements and footprint references, not other groups.

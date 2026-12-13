@@ -10,6 +10,14 @@ use vz_core::board::diagram::Shape;
 pub(crate) const PART_CLEAR: f64 = 5.0;
 /// How near, in px, two leaders run, where the layout can keep them farther
 pub(crate) const LEADER_GAP: f64 = 8.0;
+/// The longest, in px, a slanted run of a leader may be: a longer one reads as a line across the board
+pub(crate) const SLANT_MAX: f64 = 120.0;
+
+/// Whether segment `a`-`b` is slanted and longer than [`SLANT_MAX`]
+pub(crate) fn long_slant(a: P, b: P) -> bool {
+    let slanted = (a.x - b.x).abs() > 0.5 && (a.y - b.y).abs() > 0.5;
+    slanted && a.distance(b) > SLANT_MAX
+}
 /// Nearer than this, in px, a line runs over a shape
 const OVER: f64 = 0.5;
 

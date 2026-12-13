@@ -4,11 +4,11 @@
 //! are dim, which highlighted) and draws a stylized SVG of the kit's figure classes: the board's outline faint and
 //! thin with its holes, Blocks-layer regions as tints with their names inside when they fit, and each part as a
 //! clean shape at its body's true size and place: a connector's real outline, a header's pads inside its body, an
-//! LED's body filled in its colour, a button as a circle, any other part as its outline or a rounded box. Every other caption sits outside the board on the side
-//! nearest its item, with one straight leader that keeps clear of other parts and leaders, where it can on
-//! another side; no two leaders cross. Text is measured with the book font's tables, so the layout is the one the
-//! reader sees. Two sides sit side by side, the bottom seen from below; a side with nothing selected is left out.
-//! The same input gives the same SVG on every platform.
+//! LED's body filled in its colour, a part named a button as a circle, any other part as its outline or a rounded
+//! box. Every other caption sits outside the board on the side nearest its item, with one straight leader that
+//! keeps clear of other parts and leaders, where it can on another side; no two leaders cross. Text is measured
+//! with the book font's tables, so the layout is the one the reader sees. Two sides sit side by side, the bottom
+//! seen from below; a side with nothing selected is left out. The same input gives the same SVG on every platform.
 
 mod check;
 mod clear;

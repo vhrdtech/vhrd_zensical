@@ -324,8 +324,41 @@ board = "stacked.board.toml"
 [elements]
 LD1 = { label = "Green LED", colour = "green" }
 LD2 = { label = "Red LED", note = "plug VBUS on", colour = "red" }
-SW1 = { label = "Button" }
+SW1 = { label = "Button", shape = "button" }
 "#;
+
+#[test]
+fn a_button_is_drawn_from_its_outline_and_round_only_when_named() {
+    let mut parts = vec![Part {
+        library: "Demo:PTS815",
+        ..Part::new("SW1", "PTS815", "front", (13.0, 5.5)).body(3.4, 3.4)
+    }];
+    parts[0].outline = vec![
+        (-1.7, -1.0),
+        (-1.0, -1.7),
+        (1.0, -1.7),
+        (1.7, -1.0),
+        (1.7, 1.0),
+        (1.0, 1.7),
+        (-1.0, 1.7),
+        (-1.7, 1.0),
+    ];
+    let text = snapshot(30.0, 16.0, 1.0, &[], &parts, &[]);
+    let board = Snapshot::parse(&text).expect("the button is a good snapshot");
+    let diagram =
+        "format = 1\nboard = \"button.board.toml\"\n\n[elements]\nSW1 = { label = \"Button\" }\n";
+    let figure = draw(&board, diagram, None).unwrap();
+    assert!(figure.faults.is_empty(), "{:?}", figure.faults);
+    assert!(circles(&figure.svg).is_empty(), "no guessed round button");
+    assert!(
+        figure.svg.contains("<polygon"),
+        "the button's own outline: {}",
+        figure.svg
+    );
+    let named = diagram.replace("\"Button\" }", "\"Button\", shape = \"button\" }");
+    let figure = draw(&board, &named, None).unwrap();
+    assert_eq!(circles(&figure.svg).len(), 1, "a named button is round");
+}
 
 /// The numbers of an SVG attribute, `name="..."`, in an element's text
 fn attribute(element: &str, name: &str) -> Option<String> {

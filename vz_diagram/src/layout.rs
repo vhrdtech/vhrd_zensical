@@ -2,7 +2,7 @@
 //! the side nearest their item, and the leaders from the captions to the items
 
 use crate::RenderError;
-use crate::clear::{Keep, LEADER_GAP};
+use crate::clear::{Keep, LEADER_GAP, long_slant};
 use crate::geom::{
     Bx, P, area, box_inside, edges, ray_hit, segment_enters, segments_cross, segments_distance,
 };
@@ -1028,7 +1028,9 @@ impl Route<'_> {
     }
 
     fn scored(&self, path: Vec<P>, slanted: bool, off: f64) -> (Score, Vec<P>) {
-        let (hard, over, near) = self.score(&path);
+        let (hard, over, mut near) = self.score(&path);
+        // a long slant is as bad as passing a part too near: its caption tries another side
+        near += usize::from(path.windows(2).any(|s| long_slant(s[0], s[1])));
         ((hard, over, near, slanted, off), path)
     }
 

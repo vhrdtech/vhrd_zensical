@@ -1,8 +1,8 @@
 //! The figure's own check of its layout: text clear of text, of parts and of the board's edge, leaders that
-//! neither cross, run near each other, run over a part they do not name nor through text, everything on the
-//! canvas
+//! neither cross, run near each other, run over a part they do not name nor through text, nor slant far across
+//! the board, everything on the canvas
 
-use crate::clear::{Keep, LEADER_GAP};
+use crate::clear::{Keep, LEADER_GAP, SLANT_MAX, long_slant};
 use crate::geom::{Bx, P, edges, segment_enters, segments_distance};
 use crate::layout::Layout;
 use crate::scene::Kind;
@@ -15,7 +15,7 @@ const UNIT: f64 = 100.0;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fault {
     /// The rule: `text-overlap`, `text-on-part`, `text-on-edge`, `leader-cross`, `leader-near`,
-    /// `leader-on-part`, `leader-through-text` or `off-canvas`
+    /// `leader-on-part`, `leader-through-text`, `leader-long` or `off-canvas`
     pub rule: &'static str,
     /// What breaks it, by the text involved
     pub what: String,
@@ -160,6 +160,7 @@ pub(crate) fn check(layout: &Layout) -> Vec<Fault> {
     faults.extend(leaders_near(&drawn.leaders));
     faults.extend(leaders_on_parts(&drawn.leaders, &drawn.shapes));
     faults.extend(leaders_through_text(&drawn.leaders, &drawn.words, &boxes));
+    faults.extend(long_leaders(&drawn.leaders));
     let canvas = Bx::new(0.0, 0.0, layout.width, layout.height);
     faults.extend(
         drawn
@@ -272,6 +273,18 @@ fn leaders_on_parts(leaders: &[Leader], parts: &[Part]) -> Vec<Fault> {
     out
 }
 
+/// A leader with a slanted run longer than [`SLANT_MAX`]
+fn long_leaders(leaders: &[Leader]) -> Vec<Fault> {
+    leaders
+        .iter()
+        .filter(|l| l.points.windows(2).any(|s| long_slant(s[0], s[1])))
+        .map(|l| Fault {
+            rule: "leader-long",
+            what: format!("the leader of '{}' slants over {SLANT_MAX} px", l.name),
+        })
+        .collect()
+}
+
 /// A leader that runs through another caption's text
 fn leaders_through_text(leaders: &[Leader], words: &[Words], boxes: &[Vec<Shape>]) -> Vec<Fault> {
     let mut out = Vec::new();
@@ -343,6 +356,19 @@ mod tests {
             shape: Keep::Round(P::new(224.0, 82.0), 2.5),
         };
         assert_eq!(leaders_on_parts(&leaders[1..], &[green]).len(), 1);
+    }
+
+    #[test]
+    fn a_leader_slanting_far_across_the_board_is_found() {
+        // B153's tour before the fix: the red LED's leader slanted 222 px down to a caption under the board
+        let leaders = [
+            leader("Red LED", 0, &[P::new(318.5, 371.5), P::new(239.5, 174.5)]),
+            leader("Across", 1, &[P::new(560.5, 168.5), P::new(240.5, 168.5)]),
+            leader("Short", 2, &[P::new(166.5, 84.5), P::new(214.5, 117.5)]),
+        ];
+        let long = long_leaders(&leaders);
+        assert_eq!(long.len(), 1, "{long:?}");
+        assert_eq!(long[0].what, "the leader of 'Red LED' slants over 120 px");
     }
 
     #[test]

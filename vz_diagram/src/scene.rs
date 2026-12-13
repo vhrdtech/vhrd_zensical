@@ -261,7 +261,8 @@ fn words(f: &Footprint) -> Vec<String> {
         .collect()
 }
 
-/// How a footprint is drawn when its diagram does not say: told from its kind, name and reference
+/// How a footprint is drawn when its diagram does not say: told from its kind, name and reference; a button is
+/// drawn from its outline like any other part
 fn shape_of(f: &Footprint) -> Shape {
     let words = words(f);
     let has = |w: &str| words.iter().any(|x| x == w);
@@ -281,19 +282,6 @@ fn shape_of(f: &Footprint) -> Shape {
         }
     } else if has("LED") || numbered("LD") || numbered("LED") {
         Shape::Led
-    } else if [
-        "PTS",
-        "TACTILE",
-        "PUSH",
-        "PUSHBUTTON",
-        "TL3342",
-        "SKQG",
-        "SPST",
-    ]
-    .iter()
-    .any(|w| starts(w))
-    {
-        Shape::Button
     } else {
         Shape::Box
     }
