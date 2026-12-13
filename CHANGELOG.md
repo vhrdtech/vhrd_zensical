@@ -21,6 +21,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Changed
 
 - Building the kit needs Rust 1.92 (was 1.91), as better_erc's board reader does (BOARD-2).
+- A usage error for a missing argument or subcommand lists the choices with their help texts (PKG-1).
 
 ## [0.9.0] - 2026-12-12
 

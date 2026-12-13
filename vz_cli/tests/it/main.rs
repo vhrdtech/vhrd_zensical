@@ -431,3 +431,9 @@ fn board_pull_writes_a_snapshot_and_check_compares_it_with_its_board() {
     assert!(stderr.contains("hw/demo.kicad_pcb"), "{stderr}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn usage_errors_list_the_choices() {
+    let bin = Path::new(env!("CARGO_BIN_EXE_vz"));
+    vc_test::missing_choices_listed(bin, &vz_cli::command());
+}

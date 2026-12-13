@@ -85,6 +85,7 @@ skrifa = { version = "0.49", default-features = false, features = ["std"] }
 # Cargo.lock fixes the commit
 vc_build = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
 vc_complete = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
+vc_test = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
 vc_ui = { git = "https://github.com/vhrdtech/vhrd_cli", default-features = false }
 
 # workspace crates:

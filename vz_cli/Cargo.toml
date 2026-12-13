@@ -30,6 +30,9 @@ vz_links.workspace = true
 vz_refs.workspace = true
 vz_stamp.workspace = true
 
+[dev-dependencies]
+vc_test.workspace = true
+
 [build-dependencies]
 vc_build.workspace = true
 

@@ -56,7 +56,7 @@ where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
-    let matches = match command().try_get_matches_from(args) {
+    let matches = match vc_ui::try_matches_from(command, args) {
         Ok(m) => m,
         Err(e) => {
             // A closed stdout (`vz --help | head -0`) is not an error of the command.

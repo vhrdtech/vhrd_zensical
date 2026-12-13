@@ -277,6 +277,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "errno"
+version = "0.3.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -409,6 +419,12 @@ name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "linux-raw-sys"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "log"
@@ -605,6 +621,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "rustix"
+version = "1.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+dependencies = [
+ "bitflags",
+ "errno",
+ "libc",
+ "linux-raw-sys",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -930,22 +959,31 @@ checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
 
 [[package]]
 name = "vc_build"
-version = "0.0.4"
-source = "git+https://github.com/vhrdtech/vhrd_cli#1304c193c8718130d3e816e9402692042918075e"
+version = "0.1.1"
+source = "git+https://github.com/vhrdtech/vhrd_cli#46d9410fb6857032ad49c3a163afab3bfe44d16a"
 
 [[package]]
 name = "vc_complete"
-version = "0.0.4"
-source = "git+https://github.com/vhrdtech/vhrd_cli#1304c193c8718130d3e816e9402692042918075e"
+version = "0.1.1"
+source = "git+https://github.com/vhrdtech/vhrd_cli#46d9410fb6857032ad49c3a163afab3bfe44d16a"
 dependencies = [
  "clap",
  "clap_complete",
 ]
 
 [[package]]
+name = "vc_test"
+version = "0.1.1"
+source = "git+https://github.com/vhrdtech/vhrd_cli#46d9410fb6857032ad49c3a163afab3bfe44d16a"
+dependencies = [
+ "clap",
+ "rustix",
+]
+
+[[package]]
 name = "vc_ui"
-version = "0.0.4"
-source = "git+https://github.com/vhrdtech/vhrd_cli#1304c193c8718130d3e816e9402692042918075e"
+version = "0.1.1"
+source = "git+https://github.com/vhrdtech/vhrd_cli#46d9410fb6857032ad49c3a163afab3bfe44d16a"
 dependencies = [
  "anstyle",
  "clap",
@@ -981,6 +1019,7 @@ dependencies = [
  "toml",
  "vc_build",
  "vc_complete",
+ "vc_test",
  "vc_ui",
  "vz_board",
  "vz_core",
