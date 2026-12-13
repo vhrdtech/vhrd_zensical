@@ -59,7 +59,8 @@ impl Kicad {
 /// - an outline of four lines and four corner arcs, in no order and some drawn backwards, and a round cutout;
 /// - a mounting hole H1, a switch SW1 with an unplated peg, a connector J1 on the back turned half round, a
 ///   resistor R1 with a fab drawing, a capacitor C1 with only a courtyard, an LED D1 whose fab lines draw its box
-///   with a corner cut, a USB-C plug P1 drawn on the Body.F layer, a logo without a reference, a second R1;
+///   with a corner cut, a USB-C plug P1 drawn on the Body.F layer and its fab layer, a SOT-23 U1 under 3 mm drawn
+///   on both too, a logo without a reference, a second R1;
 /// - Rooms: Power (around a smaller Core), one polygon with two labels, a stray label; Blocks: USB Hub on the
 ///   back, a polygon without a label, a line.
 fn board(kicad: Kicad) -> String {
@@ -111,7 +112,14 @@ fn board(kicad: Kicad) -> String {
   (footprint "Connector_USB:USB_C_Plug" (layer "F.Cu") (at 130 50)
     (property "Reference" "P1" (at 0 -4 0) (layer "F.SilkS"))
     (fp_rect (start -5 -4) (end 5 11) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
+    (fp_rect (start -4 -2) (end 4 10) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
     (fp_poly (pts (xy -4.35 -3) (xy 4.35 -3) (xy 4.35 0) (xy 4.1 0) (xy 4.1 10.5) (xy -4.1 10.5) (xy -4.1 0) (xy -4.35 0))
+      (stroke (width 0.05) (type solid)) (fill none) (layer "User.5")))
+  (footprint "Package_TO_SOT_SMD:SOT-23" (layer "F.Cu") (at 118 66)
+    (property "Reference" "U1" (at 0 -2.5 0) (layer "F.SilkS"))
+    (fp_rect (start -1.5 -1.5) (end 1.5 1.5) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
+    (fp_poly (pts (xy -0.65 -1.45) (xy 0.65 -1.45) (xy 0.65 -0.25) (xy 1.2 -0.25) (xy 1.2 0.25) (xy 0.65 0.25)
+      (xy 0.65 1.45) (xy -0.65 1.45) (xy -0.65 1.2) (xy -1.2 1.2) (xy -1.2 -1.2) (xy -0.65 -1.2))
       (stroke (width 0.05) (type solid)) (fill none) (layer "User.5")))
   (footprint "Symbol:Logo" (layer "F.Cu") (at 135 78)
     (property "Reference" "REF**" (at 0 0 0) (layer "F.SilkS") (hide yes)))
@@ -207,7 +215,7 @@ fn footprints_holes_and_connector_pads_are_taken() {
     let pulled = pull(&write_board(&dir, Kicad::V9), &dir.join("demo.board.toml")).unwrap();
     let s = &pulled.snapshot;
     let refs: Vec<&str> = s.footprints.iter().map(|f| f.reference.as_str()).collect();
-    assert_eq!(refs, ["H1", "SW1", "J1", "R1", "C1", "D1", "P1"]);
+    assert_eq!(refs, ["H1", "SW1", "J1", "R1", "C1", "D1", "P1", "U1"]);
 
     let holes: Vec<(Point, f64)> = s.holes.iter().map(|h| (h.at, h.diameter.0)).collect();
     assert_eq!(holes, [(mm(4.0, 4.0), 3.2), (mm(26.0, 20.0), 1.0)]);
@@ -272,7 +280,7 @@ fn footprints_holes_and_connector_pads_are_taken() {
 }
 
 #[test]
-fn a_body_drawing_gives_its_box_and_an_outline_unless_it_is_a_box() {
+fn a_body_drawing_gives_its_box_and_an_outline_unless_it_is_a_box_or_small() {
     let dir = scratch("outlines");
     let pulled = pull(&write_board(&dir, Kicad::V9), &dir.join("demo.board.toml")).unwrap();
     let s = &pulled.snapshot;
@@ -292,10 +300,17 @@ fn a_body_drawing_gives_its_box_and_an_outline_unless_it_is_a_box() {
     let body = p1.body.expect("P1 is drawn on Body.F");
     assert!(
         close(body.min, mm(-4.35, -3.0)) && close(body.max, mm(4.35, 10.5)),
-        "the body layer wins over the courtyard: {body:?}"
+        "the body layer wins over the fab drawing and the courtyard: {body:?}"
     );
     assert_eq!(p1.outline.len(), 8, "{:?}", p1.outline);
     assert!(close(p1.outline[5], mm(-4.1, 10.5)), "{:?}", p1.outline);
+    let u1 = by("U1");
+    let body = u1.body.expect("U1 is drawn on Body.F");
+    assert!(
+        close(body.min, mm(-1.2, -1.45)) && close(body.max, mm(1.2, 1.45)),
+        "the body layer wins over the fab drawing: {body:?}"
+    );
+    assert_eq!(u1.outline, [], "a body under 3 mm keeps no outline");
 }
 
 #[test]

@@ -5,9 +5,9 @@
 //!
 //! - the outline and cutouts: the lines, arcs, rectangles, circles, polygons and curves of `Edge.Cuts`, the
 //!   footprints' included, joined end to end into closed loops; the loop with the largest box is the outline;
-//! - every footprint whose reference is a name: its body from its fab drawing, else its drawing on a layer named
-//!   `Body.F` or `Body.B`, else its courtyard, in its own coordinates: the drawing's box, and its largest closed
-//!   loop as the outline unless that is the box, a corner cut or not;
+//! - every footprint whose reference is a name: its body from its drawing on a layer named `Body.F` or `Body.B`,
+//!   else its fab drawing, else its courtyard, in its own coordinates: the drawing's box, and its largest closed
+//!   loop as the outline unless that is the box, a corner cut or not, or the box's shorter side is under 3 mm;
 //! - the pads of connectors: footprints of a library whose nickname holds `Connector`, or whose reference starts
 //!   with the letters `J` or `P` alone;
 //! - holes: the drilled pads of mounting holes (a footprint whose name holds `MountingHole`), and the unplated

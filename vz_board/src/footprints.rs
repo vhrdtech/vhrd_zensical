@@ -49,8 +49,8 @@ pub(crate) fn footprints(
         }
         let frame = Frame::of(part);
         let drawing = [
-            Drawing::Suffix(".Fab"),
             Drawing::Layers(&body_layers),
+            Drawing::Suffix(".Fab"),
             Drawing::Suffix(".CrtYd"),
         ]
         .into_iter()
@@ -141,6 +141,9 @@ const BODY_LAYERS: [&str; 2] = ["Body.F", "Body.B"];
 /// Points this close, in nanometres, are one
 const SAME: f64 = 1_000.0;
 
+/// The shortest side, in nanometres, of a body whose outline is kept: a smaller part shows as its box in a figure
+const OUTLINE_SIDE_MIN: f64 = 3_000_000.0;
+
 /// The layers a footprint's body is drawn on
 #[derive(Clone, Copy)]
 enum Drawing<'a> {
@@ -159,8 +162,8 @@ impl Drawing<'_> {
     }
 }
 
-/// The box of the footprint's drawing on `layers`, and its outline when that is not the box, in its own
-/// coordinates; none when it draws nothing there or its box has no area
+/// The box of the footprint's drawing on `layers`, and its outline when that is not the box and the box is at
+/// least [`OUTLINE_SIDE_MIN`] on each side, in its own coordinates; none when it draws nothing there or its box has no area
 fn body(f: &kicad::Footprint, frame: &Frame, layers: Drawing<'_>) -> Option<(Rect, Vec<Point>)> {
     let mut points: Vec<(f64, f64)> = Vec::new();
     let mut pieces: Vec<Vec<(f64, f64)>> = Vec::new();
@@ -217,6 +220,7 @@ fn body(f: &kicad::Footprint, frame: &Frame, layers: Drawing<'_>) -> Option<(Rec
         .into_iter()
         .max_by(|a, b| area(a).total_cmp(&area(b)))
         .filter(|l| area(l) > 0.0 && !is_box(l, min, max))
+        .filter(|_| (max.0 - min.0).min(max.1 - min.1) >= OUTLINE_SIDE_MIN)
         .map(|l| l.into_iter().map(at).collect())
         .unwrap_or_default();
     Some((rect, outline))

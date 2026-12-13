@@ -30,9 +30,9 @@
 //! side = "back"                                # front when left out
 //! at = [20.0, 18.5]                            # its origin on the board
 //! rotation = 180.0
-//! body = [[-4.47, -3.6], [4.47, 3.6]]          # its body's box, local: from its fab drawing, else its body
-//!                                              # layer (a user layer named Body.F or Body.B), else its courtyard
-//! outline = [[-4.47, -3.6], [4.47, -3.6], [4.2, 3.6], [-4.2, 3.6]]  # that drawing's outline, when not its box
+//! body = [[-4.47, -3.6], [4.47, 3.6]]          # its body's box, local: from its body layer (a user layer named
+//!                                              # Body.F or Body.B), else its fab drawing, else its courtyard
+//! outline = [[-4.47, -3.6], [4.47, -3.6], [4.2, 3.6], [-4.2, 3.6]]  # that drawing's outline: not its box, body 3 mm+
 //! connector = true                             # only a connector carries pads
 //! pads = [{ number = "A1", at = [-3.2, -2.7], size = [0.6, 1.15], shape = "roundrect" }]
 //!
@@ -146,12 +146,13 @@ pub struct Footprint {
     /// Its rotation
     #[serde(default)]
     pub rotation: Deg,
-    /// Its body's box in its own coordinates: from its fab drawing, else its body layer (a user layer named
-    /// `Body.F` or `Body.B`), else its courtyard; none when it has none of them
+    /// Its body's box in its own coordinates: from its body layer (a user layer named `Body.F` or `Body.B`), else
+    /// its fab drawing, else its courtyard; none when it has none of them
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<Rect>,
-    /// The outline of that drawing in its own coordinates, a closed polygon: its largest closed loop; empty when it
-    /// has none or it is its box, a corner cut or not
+    /// The outline of that drawing in its own coordinates, a closed polygon: its largest closed loop. Empty when it
+    /// has none, when it is its box (a corner cut or not), or when the body's shorter side is under 3 mm: a part
+    /// that small shows as its box in a figure.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outline: Vec<Point>,
     /// Whether it is a connector, drawn from its pads
