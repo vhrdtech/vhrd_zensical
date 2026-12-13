@@ -1,8 +1,8 @@
-//! Where everything goes: the scale, one panel per side, captions inside their regions or outside the board on
-//! the side nearest their item, and the leaders from the captions to the items
+//! Where everything goes: the scale, one panel per side, captions inside their regions, outside the board on the
+//! side nearest their item or, when no short leader reaches it, beside their part, and the leaders to the items
 
 use crate::RenderError;
-use crate::clear::{Keep, LEADER_GAP, long_slant};
+use crate::clear::{Keep, LEADER_GAP, LEADER_MAX, leader_length};
 use crate::geom::{
     Bx, P, area, box_inside, edges, ray_hit, segment_enters, segments_cross, segments_distance,
 };
@@ -25,7 +25,7 @@ const MARGIN: f64 = 8.0;
 /// Room between the panels of two sides
 const PANEL_GAP: f64 = 24.0;
 /// Room between the board and the captions beside it
-const GAP: f64 = 16.0;
+const GAP: f64 = 8.0;
 /// Room between two captions in a row or a column
 const CAPTION_GAP: f64 = 10.0;
 /// How far a column of captions reaches above and below the board at most
@@ -38,6 +38,8 @@ const SEARCH_STEP: f64 = 2.0;
 const INSET: f64 = 4.0;
 /// Room between a leader's end and its caption
 const LEADER_OFF: f64 = 3.0;
+/// How far, in px, a caption set beside its part on the board keeps from it: just past [`CROWDED`]
+const BESIDE_GAP: f64 = CROWDED + 1.0;
 /// How far a leader reaches into the region it names, to its dot
 const DOT_IN: f64 = 5.0;
 /// Room between a side's title and what is under it
@@ -248,6 +250,8 @@ enum Attempt {
     Graze(Key, Tried, Edge),
     /// A caption tried every side and settles on the clearest
     Settle(Key, Edge),
+    /// A part's caption has no short leader on any side: it goes on the board beside the part
+    Beside(Key),
 }
 
 /// What runs over a leader, and what passes too near
@@ -270,6 +274,8 @@ struct Decided {
     grazed: BTreeMap<Key, Vec<Tried>>,
     /// Captions settled on the clearest side they tried
     stay: BTreeSet<Key>,
+    /// Captions of parts set on the board beside them
+    beside: BTreeSet<Key>,
 }
 
 /// Lays out the scenes, one panel each, side by side
@@ -310,6 +316,10 @@ pub(crate) fn lay_out(
             Attempt::Settle(key, edge) => {
                 decided.moved.insert(key, edge);
                 decided.stay.insert(key);
+                decided.beside.remove(&key);
+            }
+            Attempt::Beside(key) => {
+                decided.beside.insert(key);
             }
         }
     }
@@ -348,7 +358,9 @@ fn outers(p: usize, scene: &SideScene, metrics: &dyn TextMetrics, decided: &Deci
         .iter()
         .enumerate()
         .filter(|(i, t)| {
-            t.caption.is_some() && (!t.is_region() || decided.outside.contains(&(p, *i)))
+            let key = (p, *i);
+            let region_outside = !t.is_region() || decided.outside.contains(&key);
+            t.caption.is_some() && region_outside && !decided.beside.contains(&key)
         })
         .filter_map(|(i, t)| {
             let caption = t.caption.as_ref()?;
@@ -490,6 +502,15 @@ fn attempt(
         if let Some(key) = place_inner(p, panel, metrics, decided, &lanes) {
             return Ok(Attempt::Outside(key));
         }
+        if let Some(key) = place_beside(p, panel, metrics, decided, &lanes) {
+            // no room beside the part: its caption settles outside on the clearest side it tried
+            let edge = decided
+                .grazed
+                .get(&key)
+                .and_then(|t| clearest(t))
+                .map_or(Edge::Top, |t| t.edge);
+            return Ok(Attempt::Settle(key, edge));
+        }
         for edge in Edge::ALL {
             let group: Vec<&Outer> = outers[p].iter().filter(|o| o.edge == edge).collect();
             match place_edge(panel, edge, &group, spans[p]) {
@@ -542,28 +563,32 @@ fn graze(
     let here = Tried {
         edge,
         clash: c.clash,
-        length: length(&c.leader),
+        length: leader_length(&c.leader),
     };
     let others: Vec<Edge> = Edge::ALL
         .into_iter()
         .filter(|e| *e != edge && !tried.iter().any(|t| t.edge == *e))
         .collect();
     if others.is_empty() {
-        let best = tried
-            .iter()
-            .chain([&here])
-            .min_by(|a, b| a.clash.cmp(&b.clash).then(a.length.total_cmp(&b.length)))
-            .map_or(edge, |t| t.edge);
-        return Some(Attempt::Settle(key, best));
+        let all: Vec<Tried> = tried.iter().copied().chain([here]).collect();
+        let best = clearest(&all)?;
+        let part = !panel.scene.things[c.thing].is_region();
+        if part && all.iter().all(|t| t.length > LEADER_MAX) {
+            return Some(Attempt::Beside(key));
+        }
+        return Some(Attempt::Settle(key, best.edge));
     }
     let t = &panel.scene.things[c.thing];
     let to = nearest(panel.scene.content(), t.bounds().centre(), &others);
     Some(Attempt::Graze(key, here, to))
 }
 
-/// How long a leader is, in px
-fn length(leader: &[P]) -> f64 {
-    leader.windows(2).map(|s| s[0].distance(s[1])).sum()
+/// The side tried with the clearest leader, the shortest of those
+fn clearest(tried: &[Tried]) -> Option<Tried> {
+    tried
+        .iter()
+        .copied()
+        .min_by(|a, b| a.clash.cmp(&b.clash).then(a.length.total_cmp(&b.length)))
 }
 
 fn move_caption(
@@ -579,11 +604,8 @@ fn move_caption(
         .filter(|_| !decided.stay.contains(&(p, thing)))
     {
         // no room on a side it tried for a clear leader: it settles on the clearest where there was room
-        let best = tried
-            .iter()
-            .filter(|t| t.edge != edge)
-            .min_by(|a, b| a.clash.cmp(&b.clash).then(a.length.total_cmp(&b.length)));
-        if let Some(best) = best {
+        let room: Vec<Tried> = tried.iter().copied().filter(|t| t.edge != edge).collect();
+        if let Some(best) = clearest(&room) {
             return Ok(Attempt::Settle((p, thing), best.edge));
         }
     }
@@ -662,6 +684,94 @@ fn place_inner(
         panel.inner.push((i, block));
     }
     None
+}
+
+/// Sets the captions of parts decided beside them on the board, under, over, right of or left of the part, clear
+/// of everything as a caption inside a region is; the first that fits nowhere is returned
+fn place_beside(
+    p: usize,
+    panel: &mut Panel,
+    metrics: &dyn TextMetrics,
+    decided: &Decided,
+    lanes: &[Bx],
+) -> Option<Key> {
+    let map = panel.map;
+    let board: Vec<P> = panel
+        .scene
+        .outline
+        .points()
+        .into_iter()
+        .map(|q| map.p(q))
+        .collect();
+    for &(_, i) in decided.beside.range((p, 0)..(p + 1, 0)) {
+        let thing = &panel.scene.things[i];
+        let Some(caption) = thing.caption.as_ref() else {
+            continue;
+        };
+        let m = measure(caption, Setting::Outer, metrics);
+        let (mut boxes, segments) = obstacles(&panel.scene, &map, i);
+        let part = map.bx(thing.bounds());
+        boxes.push(part);
+        boxes.extend(lanes);
+        let placed: Vec<Bx> = panel.inner.iter().map(|(_, b)| b.bx).collect();
+        boxes.extend(&placed);
+        let fits = |bx: Bx| {
+            let room = bx.grown(CROWDED);
+            box_inside(room, &board)
+                && !boxes.iter().any(|b| b.overlaps(room))
+                && !segments.iter().any(|(a, b)| segment_enters(*a, *b, room))
+                && !placed.iter().any(|t| near_miss(bx, *t))
+        };
+        let found = beside_spots(part, m.width, m.height).find(|(bx, _)| fits(*bx));
+        let Some((bx, anchor)) = found else {
+            return Some((p, i));
+        };
+        let block = m.set(bx, anchor, thing.look == Look::Highlight);
+        panel.inner.push((i, block));
+    }
+    None
+}
+
+/// Where a caption `w` by `h` may sit beside a part's box, best first: under it, over it, right of it, left of
+/// it, each slid along from centred as far as the part's middle stays within the caption's span
+fn beside_spots(part: Bx, w: f64, h: f64) -> impl Iterator<Item = (Bx, Anchor)> {
+    let c = part.centre();
+    let slides = |len: f64| {
+        let n = ((len / 2.0 - INSET).max(0.0) / SEARCH_STEP).floor() as i32;
+        (0..=n)
+            .flat_map(|k| [k, -k])
+            .skip(1)
+            .map(|k| f64::from(k) * SEARCH_STEP)
+    };
+    let under = slides(w).map(move |d| {
+        let x0 = c.x - w / 2.0 + d;
+        (
+            Bx::new(x0, part.y1 + BESIDE_GAP, x0 + w, part.y1 + BESIDE_GAP + h),
+            Anchor::Middle,
+        )
+    });
+    let over = slides(w).map(move |d| {
+        let x0 = c.x - w / 2.0 + d;
+        (
+            Bx::new(x0, part.y0 - BESIDE_GAP - h, x0 + w, part.y0 - BESIDE_GAP),
+            Anchor::Middle,
+        )
+    });
+    let right = slides(h).map(move |d| {
+        let y0 = c.y - h / 2.0 + d;
+        (
+            Bx::new(part.x1 + BESIDE_GAP, y0, part.x1 + BESIDE_GAP + w, y0 + h),
+            Anchor::Start,
+        )
+    });
+    let left = slides(h).map(move |d| {
+        let y0 = c.y - h / 2.0 + d;
+        (
+            Bx::new(part.x0 - BESIDE_GAP - w, y0, part.x0 - BESIDE_GAP, y0 + h),
+            Anchor::End,
+        )
+    });
+    under.chain(over).chain(right).chain(left)
 }
 
 /// A region's polygons in pixels, largest first
@@ -778,10 +888,6 @@ fn place_edge(
         .iter()
         .map(|o| edge.local_box(panel.map.bx(panel.scene.things[o.thing].bounds())))
         .collect();
-    let reach = group
-        .iter()
-        .map(|o| edge.size(&o.measured).1)
-        .fold(0.0, f64::max);
     let mut order: Vec<usize> = (0..group.len()).collect();
     order.sort_by(|a, b| {
         items[*a]
@@ -809,7 +915,7 @@ fn place_edge(
         let mut callouts: Vec<Callout> = order
             .iter()
             .zip(at)
-            .map(|(&k, a)| callout(panel, edge, group[k], content, a, reach))
+            .map(|(&k, a)| callout(panel, edge, group[k], content, a))
             .collect();
         row_gaps(&mut callouts);
         Ok(callouts)
@@ -887,16 +993,12 @@ pub(crate) fn leaders_cross(a: &[P], b: &[P]) -> bool {
         .any(|s| b.windows(2).any(|t| segments_cross(s[0], s[1], t[0], t[1])))
 }
 
-/// One caption on `edge` centred at `along`, with its leader; captions above the board hang from one line,
-/// `reach` above the row, so their first lines line up
-fn callout(panel: &Panel, edge: Edge, o: &Outer, content: Bx, along: f64, reach: f64) -> Callout {
+/// One caption on `edge` centred at `along`, with its leader; each caption sits right against the row beside the
+/// board, so its leader is as short as it can be
+fn callout(panel: &Panel, edge: Edge, o: &Outer, content: Bx, along: f64) -> Callout {
     let (size, depth) = edge.size(&o.measured);
     let row = content.y0 - GAP;
-    let top = if edge == Edge::Top {
-        row - reach
-    } else {
-        row - depth
-    };
+    let top = row - depth;
     let local = Bx::new(along - size / 2.0, top, along + size / 2.0, top + depth);
     let global = edge.global_box(local);
     let block = o.measured.set(
@@ -932,10 +1034,11 @@ fn callout(panel: &Panel, edge: Edge, o: &Outer, content: Bx, along: f64, reach:
         .collect();
     let route = Route {
         label: local,
-        floor: top + depth.max(if edge == Edge::Top { reach } else { depth }) + LEADER_OFF,
+        floor: top + depth + LEADER_OFF,
         outline: &outline,
         hard: &hard,
         soft: &soft,
+        dot: if thing.is_region() { DOT_IN } else { 0.0 },
     };
     let (best, clash) = route.best();
     let mut leader: Vec<P> = best
@@ -974,6 +1077,8 @@ struct Route<'a> {
     hard: &'a [Bx],
     /// Other items a leader keeps off where it can
     soft: &'a [Keep],
+    /// How far the leader runs on past the outline, to its dot
+    dot: f64,
 }
 
 /// How bad a leader is: captions it runs through, items it runs over, items it passes too close, whether it
@@ -1029,8 +1134,8 @@ impl Route<'_> {
 
     fn scored(&self, path: Vec<P>, slanted: bool, off: f64) -> (Score, Vec<P>) {
         let (hard, over, mut near) = self.score(&path);
-        // a long slant is as bad as passing a part too near: its caption tries another side
-        near += usize::from(path.windows(2).any(|s| long_slant(s[0], s[1])));
+        // a long leader is as bad as passing a part too near: its caption tries another side
+        near += usize::from(leader_length(&path) + self.dot > LEADER_MAX);
         ((hard, over, near, slanted, off), path)
     }
 

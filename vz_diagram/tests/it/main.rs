@@ -300,18 +300,19 @@ fn a_turned_board_lies_on_its_side() {
     golden("demo-turned", &figure);
 }
 
-/// Two LEDs, one under the other, beside a button: what a leader to the lower one must find its way past
+/// Two LEDs, one under the other, beside a button near the board's edge: what a leader to the lower one must find
+/// its way past
 fn stacked_leds() -> Snapshot {
     let led = |reference, at| Part {
         library: "Demo:LED_0603",
         ..Part::new(reference, "LED", "front", at).body(1.6, 0.8)
     };
     let parts = [
-        led("LD1", (10.0, 5.0)),
-        led("LD2", (10.0, 7.5)),
+        led("LD1", (10.0, 2.0)),
+        led("LD2", (10.0, 4.0)),
         Part {
             library: "Demo:PTS815",
-            ..Part::new("SW1", "PTS815", "front", (13.0, 5.5)).body(3.4, 3.4)
+            ..Part::new("SW1", "PTS815", "front", (13.0, 2.5)).body(3.4, 3.4)
         },
     ];
     let text = snapshot(30.0, 16.0, 1.0, &[], &parts, &[]);
@@ -326,6 +327,44 @@ LD1 = { label = "Green LED", colour = "green" }
 LD2 = { label = "Red LED", note = "plug VBUS on", colour = "red" }
 SW1 = { label = "Button", shape = "button" }
 "#;
+
+#[test]
+fn a_part_far_from_every_edge_is_captioned_beside_it_without_a_leader() {
+    let parts = [Part {
+        library: "Demo:LED_0603",
+        ..Part::new("LD1", "LED", "front", (15.0, 8.0)).body(1.6, 0.8)
+    }];
+    let text = snapshot(30.0, 16.0, 1.0, &[], &parts, &[]);
+    let board = Snapshot::parse(&text).expect("the LED is a good snapshot");
+    let diagram = "format = 1\nboard = \"led.board.toml\"\n\n[elements]\nLD1 = { label = \"Red LED\", colour = \"red\" }\n";
+    let figure = draw(&board, diagram, None).unwrap();
+    assert!(figure.faults.is_empty(), "{:?}", figure.faults);
+    assert_eq!(
+        leaders(&figure.svg),
+        Vec::<Vec<(f64, f64)>>::new(),
+        "{}",
+        figure.svg
+    );
+    let led = rects(&figure.svg, "red");
+    let line = figure
+        .svg
+        .lines()
+        .find(|l| l.contains(">Red LED</text>"))
+        .expect("the caption is drawn");
+    let number = |n: &str| -> f64 {
+        attribute(line, n)
+            .and_then(|v| v.parse().ok())
+            .expect("a text has its place")
+    };
+    let ((x0, _), (x1, y1)) = led[0];
+    assert!(
+        (number("x") - f64::midpoint(x0, x1)).abs() < 1.0,
+        "centred under the LED: {line}"
+    );
+    let below = number("y") - y1;
+    assert!(below > 0.0 && below < 24.0, "right under the LED: {line}");
+    golden("beside", &figure);
+}
 
 #[test]
 fn a_button_is_drawn_from_its_outline_and_round_only_when_named() {
@@ -453,7 +492,8 @@ fn a_leader_keeps_off_the_parts_it_passes() {
     assert_eq!(leaders.len(), 3, "a leader to each part");
     for leader in &leaders {
         let end = *leader.last().expect("a leader has an end");
-        let own = |c: &&(f64, f64, f64)| segment_distance(end, end, (c.0, c.1)) <= c.2 + 0.75;
+        // its own circle, which it ends on within the rounding to the half pixel
+        let own = |c: &&(f64, f64, f64)| segment_distance(end, end, (c.0, c.1)) <= c.2 + 1.0;
         for c in circles.iter().filter(|c| !own(c)) {
             for s in leader.windows(2) {
                 let d = segment_distance(s[0], s[1], (c.0, c.1));

@@ -1,8 +1,8 @@
 //! The figure's own check of its layout: text clear of text, of parts and of the board's edge, leaders that
-//! neither cross, run near each other, run over a part they do not name nor through text, nor slant far across
-//! the board, everything on the canvas
+//! neither cross, run near each other, run over a part they do not name nor through text, nor run long,
+//! everything on the canvas
 
-use crate::clear::{Keep, LEADER_GAP, SLANT_MAX, long_slant};
+use crate::clear::{Keep, LEADER_GAP, LEADER_MAX, leader_length};
 use crate::geom::{Bx, P, edges, segment_enters, segments_distance};
 use crate::layout::Layout;
 use crate::scene::Kind;
@@ -273,14 +273,14 @@ fn leaders_on_parts(leaders: &[Leader], parts: &[Part]) -> Vec<Fault> {
     out
 }
 
-/// A leader with a slanted run longer than [`SLANT_MAX`]
+/// A leader longer than [`LEADER_MAX`]
 fn long_leaders(leaders: &[Leader]) -> Vec<Fault> {
     leaders
         .iter()
-        .filter(|l| l.points.windows(2).any(|s| long_slant(s[0], s[1])))
+        .filter(|l| leader_length(&l.points) > LEADER_MAX)
         .map(|l| Fault {
             rule: "leader-long",
-            what: format!("the leader of '{}' slants over {SLANT_MAX} px", l.name),
+            what: format!("the leader of '{}' runs over {LEADER_MAX} px", l.name),
         })
         .collect()
 }
@@ -359,16 +359,21 @@ mod tests {
     }
 
     #[test]
-    fn a_leader_slanting_far_across_the_board_is_found() {
-        // B153's tour before the fix: the red LED's leader slanted 222 px down to a caption under the board
+    fn a_leader_running_far_across_the_board_is_found() {
+        // B153's tour before the fix: the red LED's leader ran 336 px across the board to a caption on the right
         let leaders = [
-            leader("Red LED", 0, &[P::new(318.5, 371.5), P::new(239.5, 174.5)]),
-            leader("Across", 1, &[P::new(560.5, 168.5), P::new(240.5, 168.5)]),
+            leader("Red LED", 0, &[P::new(572.5, 163.5), P::new(236.5, 163.5)]),
+            leader(
+                "Bent",
+                1,
+                &[P::new(10.5, 10.5), P::new(10.5, 40.5), P::new(50.5, 70.5)],
+            ),
             leader("Short", 2, &[P::new(166.5, 84.5), P::new(214.5, 117.5)]),
         ];
         let long = long_leaders(&leaders);
-        assert_eq!(long.len(), 1, "{long:?}");
-        assert_eq!(long[0].what, "the leader of 'Red LED' slants over 120 px");
+        assert_eq!(long.len(), 2, "{long:?}");
+        assert_eq!(long[0].what, "the leader of 'Red LED' runs over 64 px");
+        assert_eq!(long[1].what, "the leader of 'Bent' runs over 64 px");
     }
 
     #[test]

@@ -1,54 +1,54 @@
-<svg class="vz-svg" viewBox="0 0 680 276" width="680" height="276" role="img" aria-label="A board" xmlns="http://www.w3.org/2000/svg">
+<svg class="vz-svg" viewBox="0 0 680 263" width="680" height="263" role="img" aria-label="A board" xmlns="http://www.w3.org/2000/svg">
   <title>A board</title>
   <desc>Top: USB-C, Expansion, Microcontroller, Regulator, Power, Processor, USB hub. Bottom, seen from below: SWD.</desc>
   <!-- the front side -->
   <g>
-    <path d="M21.5 56.5 L271.5 56.5 C278.54 57.23 284.25 62.53 285.5 69.5 L285.5 208.5 C284.78 215.91 278.91 221.78 271.5 222.5 L21.5 222.5 C14.09 222.13 8.32 215.92 8.5 208.5 L8.5 69.5 C8.86 62.47 14.47 56.86 21.5 56.5Z M43.58 80.5 C43.58 86.62 38.62 91.58 32.5 91.58 C26.38 91.58 21.42 86.62 21.42 80.5 C21.42 74.38 26.38 69.42 32.5 69.42 C38.62 69.42 43.58 74.38 43.58 80.5Z M271.58 197.5 C271.58 203.62 266.62 208.58 260.5 208.58 C254.38 208.58 249.42 203.62 249.42 197.5 C249.42 191.38 254.38 186.42 260.5 186.42 C266.62 186.42 271.58 191.38 271.58 197.5Z" fill-rule="evenodd" class="faint"/>
-    <path d="M21.5 56.5 L271.5 56.5 C278.54 57.23 284.25 62.53 285.5 69.5 L285.5 208.5 C284.78 215.91 278.91 221.78 271.5 222.5 L21.5 222.5 C14.09 222.13 8.32 215.92 8.5 208.5 L8.5 69.5 C8.86 62.47 14.47 56.86 21.5 56.5Z M43.58 80.5 C43.58 86.62 38.62 91.58 32.5 91.58 C26.38 91.58 21.42 86.62 21.42 80.5 C21.42 74.38 26.38 69.42 32.5 69.42 C38.62 69.42 43.58 74.38 43.58 80.5Z M271.58 197.5 C271.58 203.62 266.62 208.58 260.5 208.58 C254.38 208.58 249.42 203.62 249.42 197.5 C249.42 191.38 254.38 186.42 260.5 186.42 C266.62 186.42 271.58 191.38 271.58 197.5Z" fill-rule="evenodd" class="thin"/>
-    <path d="M14.5 152.5 L104.5 152.5 L104.5 215.5 L14.5 215.5Z" class="thin dash"/>
-    <path d="M98.5 69.5 L195.5 69.5 L195.5 146.5 L98.5 146.5Z" class="tint-green"/>
-    <path d="M111.5 156.5 L181.5 156.5 L181.5 218.5 L111.5 218.5Z" class="tint-purple"/>
-    <polygon points="115.5,173.5 177.5,173.5 177.5,216.5 170.5,222.5 122.5,222.5 115.5,216.5" class="hollow"/>
-    <rect x="210.5" y="75.5" width="52" height="9" rx="2" class="hollow"/>
-    <circle cx="214" cy="80" r="3.5" class="ink"/>
-    <circle cx="223" cy="80" r="3.5" class="ink"/>
-    <circle cx="232" cy="80" r="3.5" class="ink"/>
-    <circle cx="240" cy="80" r="3.5" class="ink"/>
-    <circle cx="249" cy="80" r="3.5" class="ink"/>
-    <circle cx="258" cy="80" r="3.5" class="ink"/>
-    <rect x="129.5" y="101.5" width="34" height="34" rx="2" class="hollow"/>
-    <rect x="53.5" y="175.5" width="20" height="11" rx="2" class="hollow"/>
-    <text x="60.22" y="169.7" text-anchor="middle" class="small strong">Power</text>
-    <path d="M135.5 43.5 L135.5 101.5" class="thin"/>
-    <text x="91.49" y="37.9" text-anchor="middle" class="strong">Microcontroller</text>
-    <path d="M153.5 43.5 L153.5 74.5" class="thin"/>
-    <circle cx="153.5" cy="74.5" r="2" class="thin head"/>
-    <text x="181.93" y="37.9" text-anchor="middle" class="strong">Processor</text>
-    <path d="M236.5 43.5 L236.5 75.5" class="thin"/>
-    <text x="256.58" y="37.9" text-anchor="middle" class="strong">Expansion</text>
-    <path d="M63.5 235.5 L63.5 186.5" class="thin"/>
-    <text x="38.4" y="248.9" text-anchor="middle" class="strong">Regulator</text>
-    <text x="38.4" y="264.9" text-anchor="middle" class="small soft">3.3 V</text>
-    <path d="M146.5 235.5 L146.5 222.5" class="thin"/>
-    <text x="122.08" y="248.9" text-anchor="middle" class="strong">USB-C</text>
-    <text x="122.08" y="264.9" text-anchor="middle" class="small soft">to the computer</text>
-    <path d="M179.5 235.5 L164.5 214.5" class="thin"/>
-    <circle cx="164.5" cy="214.5" r="2" class="thin head"/>
-    <text x="202.31" y="248.9" text-anchor="middle" class="strong">USB hub</text>
-    <text x="147" y="17.2" text-anchor="middle" class="small soft">Top</text>
+    <path d="M22.5 48.5 L275.5 48.5 C282.91 49.22 288.78 55.09 289.5 62.5 L289.5 202.5 C288.78 209.91 282.91 215.78 275.5 216.5 L22.5 216.5 C18.76 216.59 15.15 215.15 12.5 212.5 C9.85 209.85 8.41 206.24 8.5 202.5 L8.5 62.5 C8.41 58.76 9.85 55.15 12.5 52.5 C15.15 49.85 18.76 48.41 22.5 48.5Z M43.74 72.5 C43.74 78.71 38.71 83.74 32.5 83.74 C26.29 83.74 21.26 78.71 21.26 72.5 C21.26 66.29 26.29 61.26 32.5 61.26 C38.71 61.26 43.74 66.29 43.74 72.5Z M275.74 192.5 C275.74 198.71 270.71 203.74 264.5 203.74 C258.29 203.74 253.26 198.71 253.26 192.5 C253.26 186.29 258.29 181.26 264.5 181.26 C270.71 181.26 275.74 186.29 275.74 192.5Z" fill-rule="evenodd" class="faint"/>
+    <path d="M22.5 48.5 L275.5 48.5 C282.91 49.22 288.78 55.09 289.5 62.5 L289.5 202.5 C288.78 209.91 282.91 215.78 275.5 216.5 L22.5 216.5 C18.76 216.59 15.15 215.15 12.5 212.5 C9.85 209.85 8.41 206.24 8.5 202.5 L8.5 62.5 C8.41 58.76 9.85 55.15 12.5 52.5 C15.15 49.85 18.76 48.41 22.5 48.5Z M43.74 72.5 C43.74 78.71 38.71 83.74 32.5 83.74 C26.29 83.74 21.26 78.71 21.26 72.5 C21.26 66.29 26.29 61.26 32.5 61.26 C38.71 61.26 43.74 66.29 43.74 72.5Z M275.74 192.5 C275.74 198.71 270.71 203.74 264.5 203.74 C258.29 203.74 253.26 198.71 253.26 192.5 C253.26 186.29 258.29 181.26 264.5 181.26 C270.71 181.26 275.74 186.29 275.74 192.5Z" fill-rule="evenodd" class="thin"/>
+    <path d="M15.5 146.5 L106.5 146.5 L106.5 209.5 L15.5 209.5Z" class="thin dash"/>
+    <path d="M99.5 62.5 L197.5 62.5 L197.5 139.5 L99.5 139.5Z" class="tint-green"/>
+    <path d="M113.5 149.5 L183.5 149.5 L183.5 213.5 L113.5 213.5Z" class="tint-purple"/>
+    <polygon points="116.5,166.5 180.5,166.5 180.5,210.5 173.5,217.5 123.5,217.5 116.5,210.5" class="hollow"/>
+    <rect x="213.5" y="68.5" width="53" height="9" rx="2" class="hollow"/>
+    <circle cx="217" cy="72" r="3.5" class="ink"/>
+    <circle cx="226" cy="72" r="3.5" class="ink"/>
+    <circle cx="235" cy="72" r="3.5" class="ink"/>
+    <circle cx="244" cy="72" r="3.5" class="ink"/>
+    <circle cx="253" cy="72" r="3.5" class="ink"/>
+    <circle cx="262" cy="72" r="3.5" class="ink"/>
+    <rect x="130.5" y="93.5" width="36" height="35" rx="2" class="hollow"/>
+    <rect x="53.5" y="168.5" width="21" height="12" rx="2" class="hollow"/>
+    <text x="61.22" y="161.7" text-anchor="middle" class="small strong">Power</text>
+    <path d="M138.5 43.5 L138.5 93.5" class="thin"/>
+    <text x="93.82" y="37.9" text-anchor="middle" class="strong">Microcontroller</text>
+    <path d="M156.5 43.5 L156.5 67.5" class="thin"/>
+    <circle cx="156.5" cy="67.5" r="2" class="thin head"/>
+    <text x="184.27" y="37.9" text-anchor="middle" class="strong">Processor</text>
+    <path d="M240.5 43.5 L240.5 68.5" class="thin"/>
+    <text x="258.91" y="37.9" text-anchor="middle" class="strong">Expansion</text>
+    <path d="M64.5 222.5 L64.5 180.5" class="thin"/>
+    <text x="38.4" y="235.9" text-anchor="middle" class="strong">Regulator</text>
+    <text x="38.4" y="251.9" text-anchor="middle" class="small soft">3.3 V</text>
+    <path d="M148.5 222.5 L148.5 217.5" class="thin"/>
+    <text x="122.08" y="235.9" text-anchor="middle" class="strong">USB-C</text>
+    <text x="122.08" y="251.9" text-anchor="middle" class="small soft">to the computer</text>
+    <path d="M179.5 222.5 L179.5 208.5" class="thin"/>
+    <circle cx="179.5" cy="208.5" r="2" class="thin head"/>
+    <text x="202.31" y="235.9" text-anchor="middle" class="strong">USB hub</text>
+    <text x="149" y="17.2" text-anchor="middle" class="small soft">Top</text>
   </g>
   <!-- the back side -->
   <g>
-    <path d="M572.5 56.5 L322.5 56.5 C315.47 56.86 309.86 62.47 309.5 69.5 L309.5 208.5 C309.32 215.92 315.09 222.13 322.5 222.5 L572.5 222.5 C579.91 221.78 585.78 215.91 586.5 208.5 L586.5 69.5 C585.25 62.53 579.54 57.23 572.5 56.5Z M572.58 80.5 C572.58 86.62 567.62 91.58 561.5 91.58 C555.38 91.58 550.42 86.62 550.42 80.5 C550.42 74.38 555.38 69.42 561.5 69.42 C567.62 69.42 572.58 74.38 572.58 80.5Z M344.58 197.5 C344.58 203.62 339.62 208.58 333.5 208.58 C327.38 208.58 322.42 203.62 322.42 197.5 C322.42 191.38 327.38 186.42 333.5 186.42 C339.62 186.42 344.58 191.38 344.58 197.5Z" fill-rule="evenodd" class="faint"/>
-    <path d="M572.5 56.5 L322.5 56.5 C315.47 56.86 309.86 62.47 309.5 69.5 L309.5 208.5 C309.32 215.92 315.09 222.13 322.5 222.5 L572.5 222.5 C579.91 221.78 585.78 215.91 586.5 208.5 L586.5 69.5 C585.25 62.53 579.54 57.23 572.5 56.5Z M572.58 80.5 C572.58 86.62 567.62 91.58 561.5 91.58 C555.38 91.58 550.42 86.62 550.42 80.5 C550.42 74.38 555.38 69.42 561.5 69.42 C567.62 69.42 572.58 74.38 572.58 80.5Z M344.58 197.5 C344.58 203.62 339.62 208.58 333.5 208.58 C327.38 208.58 322.42 203.62 322.42 197.5 C322.42 191.38 327.38 186.42 333.5 186.42 C339.62 186.42 344.58 191.38 344.58 197.5Z" fill-rule="evenodd" class="thin"/>
-    <rect x="535.5" y="103.5" width="18" height="71" rx="2" class="hollow"/>
-    <circle cx="544" cy="165" r="3.5" class="ink"/>
-    <circle cx="544" cy="147" r="3.5" class="ink"/>
-    <circle cx="544" cy="130" r="3.5" class="ink"/>
-    <circle cx="544" cy="112" r="3.5" class="ink"/>
-    <path d="M599.5 139.5 L553.5 139.5" class="thin"/>
-    <text x="602.5" y="135.05" class="strong">SWD</text>
-    <text x="602.5" y="151.05" class="small soft">debug probe</text>
-    <text x="448" y="17.2" text-anchor="middle" class="small soft">Bottom, seen from below</text>
+    <path d="M580.5 48.5 L327.5 48.5 C323.76 48.41 320.15 49.85 317.5 52.5 C314.85 55.15 313.41 58.76 313.5 62.5 L313.5 202.5 C313.41 206.24 314.85 209.85 317.5 212.5 C320.15 215.15 323.76 216.59 327.5 216.5 L580.5 216.5 C587.91 215.78 593.78 209.91 594.5 202.5 L594.5 62.5 C593.78 55.09 587.91 49.22 580.5 48.5Z M580.74 72.5 C580.74 78.71 575.71 83.74 569.5 83.74 C563.29 83.74 558.26 78.71 558.26 72.5 C558.26 66.29 563.29 61.26 569.5 61.26 C575.71 61.26 580.74 66.29 580.74 72.5Z M348.74 192.5 C348.74 198.71 343.71 203.74 337.5 203.74 C331.29 203.74 326.26 198.71 326.26 192.5 C326.26 186.29 331.29 181.26 337.5 181.26 C343.71 181.26 348.74 186.29 348.74 192.5Z" fill-rule="evenodd" class="faint"/>
+    <path d="M580.5 48.5 L327.5 48.5 C323.76 48.41 320.15 49.85 317.5 52.5 C314.85 55.15 313.41 58.76 313.5 62.5 L313.5 202.5 C313.41 206.24 314.85 209.85 317.5 212.5 C320.15 215.15 323.76 216.59 327.5 216.5 L580.5 216.5 C587.91 215.78 593.78 209.91 594.5 202.5 L594.5 62.5 C593.78 55.09 587.91 49.22 580.5 48.5Z M580.74 72.5 C580.74 78.71 575.71 83.74 569.5 83.74 C563.29 83.74 558.26 78.71 558.26 72.5 C558.26 66.29 563.29 61.26 569.5 61.26 C575.71 61.26 580.74 66.29 580.74 72.5Z M348.74 192.5 C348.74 198.71 343.71 203.74 337.5 203.74 C331.29 203.74 326.26 198.71 326.26 192.5 C326.26 186.29 331.29 181.26 337.5 181.26 C343.71 181.26 348.74 186.29 348.74 192.5Z" fill-rule="evenodd" class="thin"/>
+    <rect x="542.5" y="96.5" width="18" height="72" rx="2" class="hollow"/>
+    <circle cx="551" cy="159" r="3.5" class="ink"/>
+    <circle cx="551" cy="141" r="3.5" class="ink"/>
+    <circle cx="551" cy="123" r="3.5" class="ink"/>
+    <circle cx="551" cy="105" r="3.5" class="ink"/>
+    <path d="M599.5 132.5 L560.5 132.5" class="thin"/>
+    <text x="602.5" y="128.55" class="strong">SWD</text>
+    <text x="602.5" y="144.55" class="small soft">debug probe</text>
+    <text x="454" y="17.2" text-anchor="middle" class="small soft">Bottom, seen from below</text>
   </g>
 </svg>

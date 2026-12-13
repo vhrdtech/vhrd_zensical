@@ -1,31 +1,30 @@
-<svg class="vz-svg" viewBox="0 0 496 380" width="496" height="380" role="img" aria-label="A board" xmlns="http://www.w3.org/2000/svg">
+<svg class="vz-svg" viewBox="0 0 496 327" width="496" height="327" role="img" aria-label="A board" xmlns="http://www.w3.org/2000/svg">
   <title>A board</title>
   <desc>Top: Expansion, Regulator, Power.</desc>
   <!-- the front side -->
   <g>
-    <path d="M32.5 37.5 L464.5 37.5 C477.38 38.36 487.64 48.62 488.5 61.5 L488.5 301.5 C486.72 313.94 476.94 323.72 464.5 325.5 L32.5 325.5 C19.62 324.64 9.36 314.38 8.5 301.5 L8.5 61.5 C8.47 55.13 10.99 49.01 15.5 44.5 C20.01 39.99 26.13 37.47 32.5 37.5Z M69.7 79.5 C69.7 90.1 61.1 98.7 50.5 98.7 C39.9 98.7 31.3 90.1 31.3 79.5 C31.3 68.9 39.9 60.3 50.5 60.3 C61.1 60.3 69.7 68.9 69.7 79.5Z M465.7 283.5 C465.7 294.1 457.1 302.7 446.5 302.7 C435.9 302.7 427.3 294.1 427.3 283.5 C427.3 272.9 435.9 264.3 446.5 264.3 C457.1 264.3 465.7 272.9 465.7 283.5Z" fill-rule="evenodd" class="faint"/>
-    <path d="M32.5 37.5 L464.5 37.5 C477.38 38.36 487.64 48.62 488.5 61.5 L488.5 301.5 C486.72 313.94 476.94 323.72 464.5 325.5 L32.5 325.5 C19.62 324.64 9.36 314.38 8.5 301.5 L8.5 61.5 C8.47 55.13 10.99 49.01 15.5 44.5 C20.01 39.99 26.13 37.47 32.5 37.5Z M69.7 79.5 C69.7 90.1 61.1 98.7 50.5 98.7 C39.9 98.7 31.3 90.1 31.3 79.5 C31.3 68.9 39.9 60.3 50.5 60.3 C61.1 60.3 69.7 68.9 69.7 79.5Z M465.7 283.5 C465.7 294.1 457.1 302.7 446.5 302.7 C435.9 302.7 427.3 294.1 427.3 283.5 C427.3 272.9 435.9 264.3 446.5 264.3 C457.1 264.3 465.7 272.9 465.7 283.5Z" fill-rule="evenodd" class="thin"/>
-    <path d="M20.5 205.5 L176.5 205.5 L176.5 313.5 L20.5 313.5Z" class="accent-line dash"/>
+    <path d="M32.5 29.5 L464.5 29.5 C477.38 30.36 487.64 40.62 488.5 53.5 L488.5 293.5 C486.72 305.94 476.94 315.72 464.5 317.5 L32.5 317.5 C19.62 316.64 9.36 306.38 8.5 293.5 L8.5 53.5 C8.47 47.13 10.99 41.01 15.5 36.5 C20.01 31.99 26.13 29.47 32.5 29.5Z M69.7 71.5 C69.7 82.1 61.1 90.7 50.5 90.7 C39.9 90.7 31.3 82.1 31.3 71.5 C31.3 60.9 39.9 52.3 50.5 52.3 C61.1 52.3 69.7 60.9 69.7 71.5Z M465.7 275.5 C465.7 286.1 457.1 294.7 446.5 294.7 C435.9 294.7 427.3 286.1 427.3 275.5 C427.3 264.9 435.9 256.3 446.5 256.3 C457.1 256.3 465.7 264.9 465.7 275.5Z" fill-rule="evenodd" class="faint"/>
+    <path d="M32.5 29.5 L464.5 29.5 C477.38 30.36 487.64 40.62 488.5 53.5 L488.5 293.5 C486.72 305.94 476.94 315.72 464.5 317.5 L32.5 317.5 C19.62 316.64 9.36 306.38 8.5 293.5 L8.5 53.5 C8.47 47.13 10.99 41.01 15.5 36.5 C20.01 31.99 26.13 29.47 32.5 29.5Z M69.7 71.5 C69.7 82.1 61.1 90.7 50.5 90.7 C39.9 90.7 31.3 82.1 31.3 71.5 C31.3 60.9 39.9 52.3 50.5 52.3 C61.1 52.3 69.7 60.9 69.7 71.5Z M465.7 275.5 C465.7 286.1 457.1 294.7 446.5 294.7 C435.9 294.7 427.3 286.1 427.3 275.5 C427.3 264.9 435.9 256.3 446.5 256.3 C457.1 256.3 465.7 264.9 465.7 275.5Z" fill-rule="evenodd" class="thin"/>
+    <path d="M20.5 197.5 L176.5 197.5 L176.5 305.5 L20.5 305.5Z" class="accent-line dash"/>
     <g class="dim">
-      <path d="M188.5 211.5 L308.5 211.5 L308.5 319.5 L188.5 319.5Z" class="tint-purple"/>
+      <path d="M188.5 203.5 L308.5 203.5 L308.5 311.5 L188.5 311.5Z" class="tint-purple"/>
     </g>
     <g class="dim">
-      <polygon points="194.5,239.5 302.5,239.5 302.5,314.5 290.5,326.5 206.5,326.5 194.5,314.5" class="hollow"/>
+      <polygon points="194.5,231.5 302.5,231.5 302.5,306.5 290.5,318.5 206.5,318.5 194.5,306.5" class="hollow"/>
     </g>
-    <rect x="358.5" y="71.5" width="91" height="15" rx="2" class="hollow"/>
-    <circle cx="365" cy="79" r="3.5" class="ink"/>
-    <circle cx="381" cy="79" r="3.5" class="ink"/>
-    <circle cx="396" cy="79" r="3.5" class="ink"/>
-    <circle cx="411" cy="79" r="3.5" class="ink"/>
-    <circle cx="426" cy="79" r="3.5" class="ink"/>
-    <circle cx="442" cy="79" r="3.5" class="ink"/>
-    <rect x="86.5" y="243.5" width="36" height="19" rx="2" class="hollow"/>
-    <rect x="86.5" y="243.5" width="36" height="19" rx="2" class="accent-line"/>
-    <text x="98.22" y="236.7" text-anchor="middle" class="small strong accent">Power</text>
-    <path d="M404.5 24.5 L404.5 71.5" class="thin"/>
+    <rect x="358.5" y="63.5" width="91" height="15" rx="2" class="hollow"/>
+    <circle cx="365" cy="71" r="3.5" class="ink"/>
+    <circle cx="381" cy="71" r="3.5" class="ink"/>
+    <circle cx="396" cy="71" r="3.5" class="ink"/>
+    <circle cx="411" cy="71" r="3.5" class="ink"/>
+    <circle cx="426" cy="71" r="3.5" class="ink"/>
+    <circle cx="442" cy="71" r="3.5" class="ink"/>
+    <rect x="86.5" y="235.5" width="36" height="19" rx="2" class="hollow"/>
+    <rect x="86.5" y="235.5" width="36" height="19" rx="2" class="accent-line"/>
+    <text x="98.22" y="266.7" text-anchor="middle" class="small strong accent">Power</text>
+    <text x="104.5" y="213.2" text-anchor="middle" class="strong accent">Regulator</text>
+    <text x="104.5" y="229.2" text-anchor="middle" class="small soft">3.3 V</text>
+    <path d="M404.5 24.5 L404.5 63.5" class="thin"/>
     <text x="404" y="18.9" text-anchor="middle" class="strong">Expansion</text>
-    <path d="M104.5 339.5 L104.5 262.5" class="thin"/>
-    <text x="104.5" y="352.9" text-anchor="middle" class="strong accent">Regulator</text>
-    <text x="104.5" y="368.9" text-anchor="middle" class="small soft">3.3 V</text>
   </g>
 </svg>

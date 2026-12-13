@@ -10,7 +10,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - `vz_diagram` draws a board view as a stylized SVG with show, hide, dim and highlight (BOARD-3).
 - A diagram's `turn` lays the board on its side in figures (BOARD-3).
 - A diagram element's `shape` draws its part as a box, shell, pad row, LED or button (BOARD-3).
-- A figure's leader never slants over 120 px; its caption takes another side, and `leader-long` flags one (BOARD-3).
+- A figure's leader runs 64 px at most, else its caption sits beside the part; `leader-long` flags one (BOARD-3).
 - A button is drawn from its outline; only an element's `shape = "button"` draws it round (BOARD-3).
 - A diagram element's `colour` fills its part, as an LED's light; `vz-figures.css` gains `red` (BOARD-3).
 - Board snapshots keep a footprint's body outline: its `Body.F`/`Body.B` drawing first, else fab, else courtyard (BOARD-2).

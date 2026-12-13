@@ -1,19 +1,19 @@
-<svg class="vz-svg" viewBox="0 0 377 253" width="377" height="253" role="img" aria-label="A board" xmlns="http://www.w3.org/2000/svg">
+<svg class="vz-svg" viewBox="0 0 377 245" width="377" height="245" role="img" aria-label="A board" xmlns="http://www.w3.org/2000/svg">
   <title>A board</title>
   <desc>Top: Green LED, Red LED, Button.</desc>
   <!-- the front side -->
   <g>
-    <path d="M20.5 52.5 L356.5 52.5 C359.69 52.47 362.76 53.73 365.01 55.99 C367.27 58.24 368.53 61.31 368.5 64.5 L368.5 232.5 C367.61 238.72 362.72 243.61 356.5 244.5 L20.5 244.5 C17.31 244.53 14.24 243.27 11.99 241.01 C9.73 238.76 8.47 235.69 8.5 232.5 L8.5 64.5 C8.03 61.2 9.14 57.86 11.5 55.5 C13.86 53.14 17.2 52.03 20.5 52.5Z" fill-rule="evenodd" class="faint"/>
-    <path d="M20.5 52.5 L356.5 52.5 C359.69 52.47 362.76 53.73 365.01 55.99 C367.27 58.24 368.53 61.31 368.5 64.5 L368.5 232.5 C367.61 238.72 362.72 243.61 356.5 244.5 L20.5 244.5 C17.31 244.53 14.24 243.27 11.99 241.01 C9.73 238.76 8.47 235.69 8.5 232.5 L8.5 64.5 C8.03 61.2 9.14 57.86 11.5 55.5 C13.86 53.14 17.2 52.03 20.5 52.5Z" fill-rule="evenodd" class="thin"/>
-    <rect x="118.5" y="107.5" width="19" height="9" rx="0.5" class="green"/>
-    <rect x="118.5" y="137.5" width="19" height="9" rx="0.5" class="red"/>
-    <circle cx="164" cy="118" r="20.5" class="hollow"/>
-    <path d="M63.5 39.5 L125.5 137.5" class="thin"/>
+    <path d="M20.5 44.5 L356.5 44.5 C359.69 44.47 362.76 45.73 365.01 47.99 C367.27 50.24 368.53 53.31 368.5 56.5 L368.5 224.5 C367.61 230.72 362.72 235.61 356.5 236.5 L20.5 236.5 C17.31 236.53 14.24 235.27 11.99 233.01 C9.73 230.76 8.47 227.69 8.5 224.5 L8.5 56.5 C8.03 53.2 9.14 49.86 11.5 47.5 C13.86 45.14 17.2 44.03 20.5 44.5Z" fill-rule="evenodd" class="faint"/>
+    <path d="M20.5 44.5 L356.5 44.5 C359.69 44.47 362.76 45.73 365.01 47.99 C367.27 50.24 368.53 53.31 368.5 56.5 L368.5 224.5 C367.61 230.72 362.72 235.61 356.5 236.5 L20.5 236.5 C17.31 236.53 14.24 235.27 11.99 233.01 C9.73 230.76 8.47 227.69 8.5 224.5 L8.5 56.5 C8.03 53.2 9.14 49.86 11.5 47.5 C13.86 45.14 17.2 44.03 20.5 44.5Z" fill-rule="evenodd" class="thin"/>
+    <rect x="118.5" y="63.5" width="19" height="9" rx="0.5" class="green"/>
+    <rect x="118.5" y="87.5" width="19" height="9" rx="0.5" class="red"/>
+    <circle cx="164" cy="74" r="20.5" class="hollow"/>
+    <path d="M83.5 39.5 L124.5 87.5" class="thin"/>
     <text x="64.94" y="18.2" text-anchor="middle" class="strong">Red LED</text>
     <text x="64.94" y="34.2" text-anchor="middle" class="small soft">plug VBUS on</text>
-    <path d="M128.5 23.5 L128.5 107.5" class="thin"/>
-    <text x="145.61" y="18.2" text-anchor="middle" class="strong">Green LED</text>
-    <path d="M192.5 23.5 L192.5 39.5 L171.5 97.5" class="thin"/>
-    <text x="209.45" y="18.2" text-anchor="middle" class="strong">Button</text>
+    <path d="M128.5 39.5 L128.5 63.5" class="thin"/>
+    <text x="145.61" y="33.9" text-anchor="middle" class="strong">Green LED</text>
+    <path d="M192.5 39.5 L177.5 57.5" class="thin"/>
+    <text x="209.45" y="33.9" text-anchor="middle" class="strong">Button</text>
   </g>
 </svg>
