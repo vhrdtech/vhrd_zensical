@@ -150,9 +150,10 @@ pub struct Footprint {
     /// its fab drawing, else its courtyard; none when it has none of them
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<Rect>,
-    /// The outline of that drawing in its own coordinates, a closed polygon: its largest closed loop. Empty when it
-    /// has none, when it is its box (a corner cut or not), or when the body's shorter side is under 3 mm: a part
-    /// that small shows as its box in a figure.
+    /// The outline of that drawing in its own coordinates, a closed polygon: its largest closed loop without the
+    /// notches and pin teeth under 0.5 mm deep and 1 mm wide, so a figure shows the body's shape and not its pins.
+    /// Empty when it has none, when it is its box (a corner cut or not), or when the body's shorter side is under
+    /// 3 mm: a part that small shows as its box in a figure.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outline: Vec<Point>,
     /// Whether it is a connector, drawn from its pads

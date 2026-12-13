@@ -141,6 +141,15 @@ const BODY_LAYERS: [&str; 2] = ["Body.F", "Body.B"];
 /// Points this close, in nanometres, are one
 const SAME: f64 = 1_000.0;
 
+/// The depth, in nanometres, of the deepest notch or tooth an outline drops: pins drawn on the body go
+const DETAIL_MIN: f64 = 500_000.0;
+
+/// The most points a notch or tooth an outline drops has
+const NOTCH_POINTS_MAX: usize = 8;
+
+/// The sine of the angle under which two segments run on as one straight edge
+const STRAIGHT: f64 = 0.005;
+
 /// The shortest side, in nanometres, of a body whose outline is kept: a smaller part shows as its box in a figure
 const OUTLINE_SIDE_MIN: f64 = 3_000_000.0;
 
@@ -163,7 +172,9 @@ impl Drawing<'_> {
 }
 
 /// The box of the footprint's drawing on `layers`, and its outline when that is not the box and the box is at
-/// least [`OUTLINE_SIDE_MIN`] on each side, in its own coordinates; none when it draws nothing there or its box has no area
+/// least [`OUTLINE_SIDE_MIN`] on each side, in its own coordinates; none when it draws nothing there or its box has
+/// no area. The outline is the largest loop without notches under [`DETAIL_MIN`], and the box is that outline's,
+/// with whatever the drawing has outside it.
 fn body(f: &kicad::Footprint, frame: &Frame, layers: Drawing<'_>) -> Option<(Rect, Vec<Point>)> {
     let mut points: Vec<(f64, f64)> = Vec::new();
     let mut pieces: Vec<Vec<(f64, f64)>> = Vec::new();
@@ -202,11 +213,29 @@ fn body(f: &kicad::Footprint, frame: &Frame, layers: Drawing<'_>) -> Option<(Rec
         }
     }
     points.extend(pieces.iter().flatten().copied());
-    let (mut min, mut max) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
-    for (x, y) in points {
-        min = (min.0.min(x), min.1.min(y));
-        max = (max.0.max(x), max.1.max(y));
-    }
+    let largest = loops(pieces)
+        .into_iter()
+        .filter(|l| area(l) > 0.0)
+        .max_by(|a, b| area(a).total_cmp(&area(b)));
+    // the largest loop without its small notches; the box keeps what lies outside that loop
+    let (shape, outer) = match largest {
+        Some(l) => {
+            let (lo, hi) = bounds(l.iter().copied())?;
+            let shape = Some(simplify(&l, DETAIL_MIN))
+                .filter(|s| area(s) > 0.0)
+                .unwrap_or(l);
+            let outer: Vec<(f64, f64)> = points
+                .into_iter()
+                .filter(|p| {
+                    !(lo.0 - SAME..=hi.0 + SAME).contains(&p.0)
+                        || !(lo.1 - SAME..=hi.1 + SAME).contains(&p.1)
+                })
+                .collect();
+            (shape, outer)
+        }
+        None => (Vec::new(), points),
+    };
+    let (min, max) = bounds(shape.iter().chain(&outer).copied())?;
     let nm = |v: f64| mm(v.round() as i64);
     let at = |(x, y): (f64, f64)| Point { x: nm(x), y: nm(y) };
     let rect = Rect {
@@ -216,14 +245,73 @@ fn body(f: &kicad::Footprint, frame: &Frame, layers: Drawing<'_>) -> Option<(Rec
     if !(rect.min.x < rect.max.x && rect.min.y < rect.max.y) {
         return None;
     }
-    let outline = loops(pieces)
-        .into_iter()
-        .max_by(|a, b| area(a).total_cmp(&area(b)))
-        .filter(|l| area(l) > 0.0 && !is_box(l, min, max))
+    let outline = Some(shape)
+        .filter(|l| l.len() >= 3 && !is_box(l, min, max))
         .filter(|_| (max.0 - min.0).min(max.1 - min.1) >= OUTLINE_SIDE_MIN)
         .map(|l| l.into_iter().map(at).collect())
         .unwrap_or_default();
     Some((rect, outline))
+}
+
+/// The least and greatest corner of points; none without points
+fn bounds(points: impl Iterator<Item = (f64, f64)>) -> Option<((f64, f64), (f64, f64))> {
+    points.fold(None, |b, (x, y)| {
+        let ((x0, y0), (x1, y1)) = b.unwrap_or(((x, y), (x, y)));
+        Some(((x0.min(x), y0.min(y)), (x1.max(x), y1.max(y))))
+    })
+}
+
+/// A closed loop without its notches and teeth: a run of at most [`NOTCH_POINTS_MAX`] points that leaves a straight
+/// edge, stays within `depth` of it and comes back to it within twice `depth`; then without points in the middle of a straight edge. A step, which
+/// does not come back to its edge, stays.
+fn simplify(ring: &[(f64, f64)], depth: f64) -> Vec<(f64, f64)> {
+    let mut l = ring.to_vec();
+    'again: loop {
+        let n = l.len();
+        for i in 0..n {
+            for k in 1..=NOTCH_POINTS_MAX.min(n.saturating_sub(3)) {
+                let at = |j: usize| l[(i + j) % n];
+                let (before, a, d, after) = (l[(i + n - 1) % n], at(0), at(k + 1), at(k + 2));
+                let narrow = (a.0 - d.0).hypot(a.1 - d.1) <= 2.0 * depth;
+                let shallow = (1..=k).all(|j| line_distance(a, d, at(j)) <= depth);
+                if narrow && shallow && (along(before, a, a, d) || along(a, d, d, after)) {
+                    let gone: Vec<usize> = (1..=k).map(|j| (i + j) % n).collect();
+                    l = (0..n).filter(|j| !gone.contains(j)).map(|j| l[j]).collect();
+                    continue 'again;
+                }
+            }
+        }
+        break;
+    }
+    let n = l.len();
+    (0..n)
+        .filter(|&i| !along(l[(i + n - 1) % n], l[i], l[i], l[(i + 1) % n]))
+        .map(|i| l[i])
+        .collect()
+}
+
+/// Whether segment `c`-`d` runs on in the direction of segment `a`-`b`
+fn along(a: (f64, f64), b: (f64, f64), c: (f64, f64), d: (f64, f64)) -> bool {
+    let (u, v) = ((b.0 - a.0, b.1 - a.1), (d.0 - c.0, d.1 - c.1));
+    let (lu, lv) = (u.0.hypot(u.1), v.0.hypot(v.1));
+    if lu <= SAME || lv <= SAME {
+        return false;
+    }
+    let cross = (u.0 * v.1 - u.1 * v.0) / (lu * lv);
+    let dot = u.0 * v.0 + u.1 * v.1;
+    cross.abs() <= STRAIGHT && dot > 0.0
+}
+
+/// How far point `p` lies from the segment `a`-`b`
+fn line_distance(a: (f64, f64), b: (f64, f64), p: (f64, f64)) -> f64 {
+    let (ux, uy) = (b.0 - a.0, b.1 - a.1);
+    let len = ux * ux + uy * uy;
+    let t = if len > 0.0 {
+        (((p.0 - a.0) * ux + (p.1 - a.1) * uy) / len).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (a.0 + t * ux - p.0).hypot(a.1 + t * uy - p.1)
 }
 
 fn same(a: (f64, f64), b: (f64, f64)) -> bool {
@@ -359,5 +447,48 @@ mod tests {
         let max_y = b.iter().map(|p| p.1).fold(f64::MIN, f64::max);
         assert!((min_y + 1.0).abs() < 1e-9, "{b:?}");
         assert!(max_y.abs() < 1e-9, "{b:?}");
+    }
+
+    #[test]
+    fn an_outline_drops_its_pin_teeth_and_keeps_its_steps_and_wide_edges() {
+        let mm = |x: f64, y: f64| (x * 1e6, y * 1e6);
+        // a 9 x 8 mm body: two 0.38 mm pin teeth along its top, a 0.55 mm step on its left, a 0.25 mm wide shelf
+        // along its bottom
+        let ring = [
+            (4.5, -4.0),
+            (1.2, -4.0),
+            (1.2, -4.38),
+            (1.0, -4.38),
+            (1.0, -4.0),
+            (0.6, -4.0),
+            (0.6, -4.38),
+            (0.4, -4.38),
+            (0.4, -4.0),
+            (-4.5, -4.0),
+            (-4.5, 0.0),
+            (-3.95, 0.0),
+            (-3.95, 4.0),
+            (-2.0, 4.0),
+            (-2.0, 4.25),
+            (2.0, 4.25),
+            (2.0, 4.0),
+            (4.5, 4.0),
+        ]
+        .map(|(x, y)| mm(x, y));
+        let kept = simplify(&ring, DETAIL_MIN);
+        let expected = [
+            (4.5, -4.0),
+            (-4.5, -4.0),
+            (-4.5, 0.0),
+            (-3.95, 0.0),
+            (-3.95, 4.0),
+            (-2.0, 4.0),
+            (-2.0, 4.25),
+            (2.0, 4.25),
+            (2.0, 4.0),
+            (4.5, 4.0),
+        ]
+        .map(|(x, y)| mm(x, y));
+        assert_eq!(kept, expected);
     }
 }

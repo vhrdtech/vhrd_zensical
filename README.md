@@ -452,7 +452,7 @@ $ vz board pull --check --to docs/figures/b153.board.toml
 `vz board pull` reads a KiCad 8, 9, or 10 board and writes its snapshot. The snapshot names the board by its path from the snapshot's folder.
 
 - The outline and cutouts are the shapes of `Edge.Cuts`, including those of footprints, joined end to end into closed loops. The loop with the largest box is the outline. An edge whose end meets no other fails the pull, and the message names the point.
-- A footprint's body is its drawing on a layer named `Body.F` or `Body.B`, else its fab drawing, else its courtyard. The snapshot keeps the drawing's box, and its largest closed loop as the `outline` unless that loop is the box itself, with or without one corner cut, or the body's shorter side is under 3 mm.
+- A footprint's body is its drawing on a layer named `Body.F` or `Body.B`, else its fab drawing, else its courtyard. The snapshot keeps its largest closed loop as the `outline`, without notches and pin teeth under 0.5 mm, unless that loop is the box itself, with or without one corner cut, or the body's shorter side is under 3 mm; the box is that loop's, with whatever the drawing has outside it.
 - A connector is a footprint from a library whose nickname contains `Connector`, or whose reference letters are `J` or `P`. Only connectors keep their pads.
 - A hole is a drilled pad of a footprint whose name contains `MountingHole`, or an unplated pad of a footprint that is not a connector.
 - A region is a polygon or rectangle on a layer named `Rooms.F`, `Rooms.B`, `Blocks.F`, or `Blocks.B`. Its label is the one text on the same layer inside it; a text inside nested polygons labels the smallest. A label on several lines becomes one line.

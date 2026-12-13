@@ -59,7 +59,7 @@ impl Kicad {
 /// - an outline of four lines and four corner arcs, in no order and some drawn backwards, and a round cutout;
 /// - a mounting hole H1, a switch SW1 with an unplated peg, a connector J1 on the back turned half round, a
 ///   resistor R1 with a fab drawing, a capacitor C1 with only a courtyard, an LED D1 whose fab lines draw its box
-///   with a corner cut, a USB-C plug P1 drawn on the Body.F layer and its fab layer, a SOT-23 U1 under 3 mm drawn
+///   with a corner cut, a USB-C plug P1 drawn on the Body.F layer, with a step and a pin tooth, and its fab layer, a SOT-23 U1 under 3 mm drawn
 ///   on both too, a logo without a reference, a second R1;
 /// - Rooms: Power (around a smaller Core), one polygon with two labels, a stray label; Blocks: USB Hub on the
 ///   back, a polygon without a label, a line.
@@ -113,7 +113,8 @@ fn board(kicad: Kicad) -> String {
     (property "Reference" "P1" (at 0 -4 0) (layer "F.SilkS"))
     (fp_rect (start -5 -4) (end 5 11) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))
     (fp_rect (start -4 -2) (end 4 10) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))
-    (fp_poly (pts (xy -4.35 -3) (xy 4.35 -3) (xy 4.35 0) (xy 4.1 0) (xy 4.1 10.5) (xy -4.1 10.5) (xy -4.1 0) (xy -4.35 0))
+    (fp_poly (pts (xy -4.35 -3) (xy 4.35 -3) (xy 4.35 0) (xy 3.8 0) (xy 3.8 10.5) (xy 1.1 10.5) (xy 1.1 10.88)
+      (xy 0.9 10.88) (xy 0.9 10.5) (xy -3.8 10.5) (xy -3.8 0) (xy -4.35 0))
       (stroke (width 0.05) (type solid)) (fill none) (layer "User.5")))
   (footprint "Package_TO_SOT_SMD:SOT-23" (layer "F.Cu") (at 118 66)
     (property "Reference" "U1" (at 0 -2.5 0) (layer "F.SilkS"))
@@ -300,10 +301,15 @@ fn a_body_drawing_gives_its_box_and_an_outline_unless_it_is_a_box_or_small() {
     let body = p1.body.expect("P1 is drawn on Body.F");
     assert!(
         close(body.min, mm(-4.35, -3.0)) && close(body.max, mm(4.35, 10.5)),
-        "the body layer wins over the fab drawing and the courtyard: {body:?}"
+        "the body layer wins over the fab drawing and the courtyard, its pin tooth left out: {body:?}"
     );
-    assert_eq!(p1.outline.len(), 8, "{:?}", p1.outline);
-    assert!(close(p1.outline[5], mm(-4.1, 10.5)), "{:?}", p1.outline);
+    assert_eq!(
+        p1.outline.len(),
+        8,
+        "the step stays, the tooth goes: {:?}",
+        p1.outline
+    );
+    assert!(close(p1.outline[5], mm(-3.8, 10.5)), "{:?}", p1.outline);
     let u1 = by("U1");
     let body = u1.body.expect("U1 is drawn on Body.F");
     assert!(

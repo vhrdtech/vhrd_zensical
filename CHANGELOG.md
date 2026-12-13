@@ -14,6 +14,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - A button is drawn from its outline; only an element's `shape = "button"` draws it round (BOARD-3).
 - A diagram element's `colour` fills its part, as an LED's light; `vz-figures.css` gains `red` (BOARD-3).
 - Board snapshots keep a footprint's body outline: its `Body.F`/`Body.B` drawing first, else fab, else courtyard (BOARD-2).
+- A body outline leaves out notches and pin teeth under 0.5 mm; steps stay (BOARD-2).
 - `vz board pull` writes a board snapshot from a KiCad 8, 9 or 10 board; `--check` compares its hash (BOARD-2).
 - `Snapshot::to_toml` writes a board snapshot in one canonical layout; snapshot lengths count from the board's place origin (BOARD-1).
 - `vz_core::svg_geometry` reads the box of each shape and text of an SVG; what it cannot measure is listed (FRAME-5).
