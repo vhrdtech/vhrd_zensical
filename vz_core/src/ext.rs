@@ -6,6 +6,7 @@
 //! "vhrd_zensical.code_refs" = { index = "target/vz/code_index.json", crates = ["ww_tape"], on_crates_io = ["ww-tape"], sources = "target/vz/sources.toml" }
 //! "vhrd_zensical.abbreviations" = { file = "docs/abbreviations.toml" }
 //! "vhrd_zensical.review" = { file = "target/vz/review.json" }
+//! "vhrd_zensical.boards" = { folder = "docs/figures" }
 //! ```
 //!
 //! Paths are relative to the project root, where the book is built from. A setting left out takes its default
@@ -28,6 +29,9 @@ pub const ABBREVIATIONS_EXTENSION: &str = "vhrd_zensical.abbreviations";
 /// The review extension's id in `markdown_extensions`
 pub const REVIEW_EXTENSION: &str = "vhrd_zensical.review";
 
+/// The board diagram extension's id in `markdown_extensions`
+pub const BOARDS_EXTENSION: &str = "vhrd_zensical.boards";
+
 /// The glossary file when the settings name none
 pub const DEFAULT_GLOSSARY: &str = "docs/glossary.toml";
 
@@ -42,6 +46,9 @@ pub const DEFAULT_ABBREVIATIONS: &str = "docs/abbreviations.toml";
 
 /// The review file when the settings name none: written by the book before its build, under `target/`
 pub const DEFAULT_REVIEW: &str = "target/vz/review.json";
+
+/// The folder of the diagram files when the settings name none
+pub const DEFAULT_BOARDS: &str = "docs/figures";
 
 /// Lines of code a code card shows at most when the settings name no `card_lines_max`
 pub const DEFAULT_CARD_LINES_MAX: usize = 16;
@@ -181,6 +188,13 @@ pub struct ReviewSettings {
     pub file: String,
 }
 
+/// The board diagram extension's settings
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BoardsSettings {
+    /// The folder of the diagram files `NAME.diagram.toml` ([`crate::board`]), relative to the project root
+    pub folder: String,
+}
+
 /// Which of the kit's extensions a book turns on, with their settings
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
@@ -192,6 +206,8 @@ pub struct Settings {
     pub abbreviations: Option<AbbreviationsSettings>,
     /// The review extension, when on
     pub review: Option<ReviewSettings>,
+    /// The board diagram extension, when on
+    pub boards: Option<BoardsSettings>,
 }
 
 impl Settings {
@@ -253,6 +269,17 @@ impl Settings {
                     })
                 })
                 .transpose()?,
+            boards: ext(BOARDS_EXTENSION)
+                .map(|c| {
+                    let r = Reader {
+                        config: c,
+                        extension: BOARDS_EXTENSION,
+                    };
+                    Ok(BoardsSettings {
+                        folder: r.string("folder", DEFAULT_BOARDS)?,
+                    })
+                })
+                .transpose()?,
         })
     }
 
@@ -267,6 +294,7 @@ impl Settings {
             CODE_REFS_EXTENSION,
             ABBREVIATIONS_EXTENSION,
             REVIEW_EXTENSION,
+            BOARDS_EXTENSION,
         ] {
             if markdown_extensions
                 .get(extension)
@@ -331,7 +359,7 @@ mod tests {
     #[test]
     fn defaults_when_the_extensions_take_no_settings() {
         let s = settings(
-            "\"vhrd_zensical.glossary\" = {}\n\"vhrd_zensical.code_refs\" = {}\n\"vhrd_zensical.abbreviations\" = {}\n\"vhrd_zensical.review\" = {}\n",
+            "\"vhrd_zensical.glossary\" = {}\n\"vhrd_zensical.code_refs\" = {}\n\"vhrd_zensical.abbreviations\" = {}\n\"vhrd_zensical.review\" = {}\n\"vhrd_zensical.boards\" = {}\n",
         )
         .unwrap();
         assert_eq!(
@@ -362,6 +390,12 @@ mod tests {
                 file: "target/vz/review.json".to_owned(),
             })
         );
+        assert_eq!(
+            s.boards,
+            Some(BoardsSettings {
+                folder: "docs/figures".to_owned(),
+            })
+        );
     }
 
     #[test]
@@ -370,7 +404,8 @@ mod tests {
             "\"vhrd_zensical.glossary\" = { file = \"g.toml\", page = \"/terms/\" }\n\
              \"vhrd_zensical.code_refs\" = { index = \"x.json\", crates = [\"a\", \"b\"], on_crates_io = [\"a-pkg\"], sources = \"s.toml\", card_lines_max = 9 }\n\
              \"vhrd_zensical.abbreviations\" = { file = \"a.toml\" }\n\
-             \"vhrd_zensical.review\" = { file = \"r.json\" }\n",
+             \"vhrd_zensical.review\" = { file = \"r.json\" }\n\
+             \"vhrd_zensical.boards\" = { folder = \"boards\" }\n",
         )
         .unwrap();
         let g = s.glossary.unwrap();
@@ -382,6 +417,7 @@ mod tests {
         assert_eq!(c.sources.as_deref(), Some("s.toml"));
         assert_eq!(s.abbreviations.unwrap().file, "a.toml");
         assert_eq!(s.review.unwrap().file, "r.json");
+        assert_eq!(s.boards.unwrap().folder, "boards");
     }
 
     #[test]
@@ -433,6 +469,12 @@ mod tests {
                 "\"vhrd_zensical.review\" = { file = 1 }",
                 REVIEW_EXTENSION,
                 "file",
+                Expected::String,
+            ),
+            (
+                "\"vhrd_zensical.boards\" = { folder = 1 }",
+                BOARDS_EXTENSION,
+                "folder",
                 Expected::String,
             ),
         ] {

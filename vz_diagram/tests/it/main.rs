@@ -3,6 +3,7 @@
 
 mod boards;
 mod extended;
+mod page;
 
 use boards::{Part, Region, rect, snapshot};
 use std::path::Path;

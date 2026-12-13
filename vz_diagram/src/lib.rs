@@ -10,11 +10,14 @@
 //! over 64 px: a part farther from every edge has its caption on the board right beside it. Text is measured
 //! with the book font's tables, so the layout is the one the reader sees. Two sides sit side by side, the bottom
 //! seen from below; a side with nothing selected is left out. The same input gives the same SVG on every platform.
+//!
+//! [`page`] draws the `/// board` blocks of a book's pages.
 
 mod check;
 mod clear;
 mod geom;
 mod layout;
+pub mod page;
 mod scene;
 mod spread;
 mod svg;

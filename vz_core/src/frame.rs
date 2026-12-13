@@ -848,15 +848,28 @@ fn bare_fences(
     )
 }
 
-/// A figure a page inlines, other than a logo, that reads as an SVG
+/// A figure a page inlines or a page block draws, other than a logo, that reads as an SVG
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inlined {
-    /// The figure, from the project root
+    /// The figure, from the project root; of a block's drawing the page, under the docs folder
     pub figure: String,
     /// The first page that shows it
     pub page: String,
     /// Its text
     pub text: String,
+    /// The page block that draws it; `None`: a file, shown as written
+    pub drawn: Option<Drawn>,
+}
+
+/// A figure a page block draws, a board diagram's view: the page holds the block, no file holds the SVG
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Drawn {
+    /// The block's opening line on the page, counted from 1
+    pub line: usize,
+    /// What it draws, told apart from the page's other blocks: `board b153, view power`
+    pub name: String,
+    /// What the drawing's own check found beyond the layout rules, each the rule and the texts involved
+    pub faults: Vec<String>,
 }
 
 /// What [`check`] finds
@@ -1042,6 +1055,7 @@ fn figure_problems(
                         figure: figure.clone(),
                         page: show.page.clone(),
                         text,
+                        drawn: None,
                     });
                 }
                 drawing
@@ -1559,6 +1573,7 @@ level = "advanced"
                 figure: "docs/figures/box.svg".to_owned(),
                 page: "a.md".to_owned(),
                 text: GOOD_SVG.to_owned(),
+                drawn: None,
             }]
         );
         let mut files = figure_files("docs/figures/gone.svg", "../figures/pic.svg", &[]);

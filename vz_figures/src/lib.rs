@@ -24,7 +24,9 @@
 //! document order: `'run' (2)`. A text two lines run through gives a finding for each line.
 //!
 //! [`check_book`] runs the rules on the figures a book's pages inline. A finding names the figure, the line of its
-//! first item and the items: `docs/figures/x.svg:14: text-overlap 'USB-C plug' / 'to the device': ...`. Its
+//! first item and the items: `docs/figures/x.svg:14: text-overlap 'USB-C plug' / 'to the device': ...`. A
+//! figure a page block draws, a board diagram's view, has no file: its finding names the page, the block's line and
+//! what it draws, `guide/power.md:12: board b153, view power: near-miss ...`, the drawing's own faults with it. Its
 //! fingerprint, the same without the line and the measure, keys a waiver in `[figure_layout_waivers]` of
 //! `book_checks.toml`; a waiver that matches no finding fails, so the list only shrinks.
 
@@ -38,33 +40,53 @@ use vz_core::frame::{FILE, Inlined};
 use vz_core::svg_geometry::{self, TextMetrics};
 
 /// A finding in one of a book's figures
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FigureFinding {
-    /// The figure, from the project root
+    /// The figure, from the project root; of a block's drawing its page, under the docs folder
     pub figure: String,
-    /// The line of its first item
+    /// The line of its first item; of a block's drawing the block's line on the page
     pub line: usize,
-    /// What the rule found
-    pub finding: Finding,
+    /// What the page block draws; `None`: the figure is a file
+    pub drawn: Option<String>,
+    /// The rule and the items' names
+    pub key: String,
+    /// What was measured; empty when the rule gives no measure
+    pub detail: String,
 }
 
 impl FigureFinding {
-    /// What a waiver keys on: the figure, the rule and the items' names
+    /// A finding in `figure` at `line` of its file, or at the block that draws it
+    fn new(figure: &Inlined, line: usize, key: String, detail: String) -> Self {
+        Self {
+            figure: figure.figure.clone(),
+            line: figure.drawn.as_ref().map_or(line, |d| d.line),
+            drawn: figure.drawn.as_ref().map(|d| d.name.clone()),
+            key,
+            detail,
+        }
+    }
+
+    /// What a waiver keys on: the figure, what a block draws, the rule and the items' names
     pub fn fingerprint(&self) -> String {
-        format!("{}: {}", self.figure, self.finding.key())
+        match &self.drawn {
+            Some(drawn) => format!("{}: {drawn}: {}", self.figure, self.key),
+            None => format!("{}: {}", self.figure, self.key),
+        }
     }
 }
 
 impl fmt::Display for FigureFinding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}:{}: {}: {}",
-            self.figure,
-            self.line,
-            self.finding.key(),
-            self.finding.detail
-        )
+        write!(f, "{}:{}: ", self.figure, self.line)?;
+        if let Some(drawn) = &self.drawn {
+            write!(f, "{drawn}: ")?;
+        }
+        f.write_str(&self.key)?;
+        if self.detail.is_empty() {
+            Ok(())
+        } else {
+            write!(f, ": {}", self.detail)
+        }
     }
 }
 
@@ -133,11 +155,15 @@ pub fn check_book(
     };
     let mut used = BTreeSet::new();
     for figure in inlined {
+        let name = || match &figure.drawn {
+            Some(drawn) => format!("{}:{}: {}", figure.figure, drawn.line, drawn.name),
+            None => figure.figure.clone(),
+        };
         let geometry = match svg_geometry::read(&figure.text, metrics) {
             Ok(geometry) => geometry,
             Err(e) => {
                 report.problems.push(Problem::Unreadable {
-                    figure: figure.figure.clone(),
+                    figure: name(),
                     why: e.to_string(),
                 });
                 continue;
@@ -148,18 +174,18 @@ pub fn check_book(
             Ok(findings) => findings,
             Err(error) => {
                 report.problems.push(Problem::TooManyItems {
-                    figure: figure.figure.clone(),
+                    figure: name(),
                     error,
                 });
                 continue;
             }
         };
-        for finding in findings {
-            let found = FigureFinding {
-                figure: figure.figure.clone(),
-                line: finding.line(&geometry),
-                finding,
-            };
+        let own = figure.drawn.iter().flat_map(|d| &d.faults);
+        let found = findings
+            .into_iter()
+            .map(|f| FigureFinding::new(figure, f.line(&geometry), f.key(), f.detail))
+            .chain(own.map(|fault| FigureFinding::new(figure, 0, fault.clone(), String::new())));
+        for found in found {
             let fingerprint = found.fingerprint();
             if waivers.contains_key(&fingerprint) {
                 report.waived += 1;
@@ -182,6 +208,7 @@ pub fn check_book(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vz_core::frame::Drawn;
 
     /// Every character as wide as half its size
     struct Half;
@@ -197,6 +224,7 @@ mod tests {
             figure: path.to_owned(),
             page: "a.md".to_owned(),
             text: text.to_owned(),
+            drawn: None,
         }
     }
 
@@ -234,6 +262,36 @@ mod tests {
             ]
         );
         assert_eq!(report.waived, 1);
+    }
+
+    #[test]
+    fn a_blocks_drawing_is_named_by_its_page_line_and_view() {
+        let drawn = |line| Inlined {
+            drawn: Some(Drawn {
+                line,
+                name: "board demo, view power".to_owned(),
+                faults: vec!["text-on-part 'hello'".to_owned()],
+            }),
+            ..figure("a.md", OVERLAP)
+        };
+        let report = check_book(&[drawn(7)], &Half, &BTreeMap::new());
+        let got: Vec<String> = report.problems.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            got,
+            [
+                "a.md:7: board demo, view power: text-overlap 'hello' / 'world': over each other by 22.5 px by 13 px",
+                "a.md:7: board demo, view power: text-on-part 'hello'",
+            ]
+        );
+        let waivers: BTreeMap<String, String> = [
+            "a.md: board demo, view power: text-overlap 'hello' / 'world'",
+            "a.md: board demo, view power: text-on-part 'hello'",
+        ]
+        .into_iter()
+        .map(|k| (k.to_owned(), "why".to_owned()))
+        .collect();
+        let report = check_book(&[drawn(9)], &Half, &waivers);
+        assert_eq!((report.problems, report.waived), (Vec::new(), 2));
     }
 
     #[test]

@@ -191,7 +191,8 @@ pub struct Lists {
 }
 
 impl Lists {
-    fn names(&self) -> impl Iterator<Item = &String> {
+    /// Every name, in order of `show`, `hide`, `dim`, `highlight`
+    pub fn names(&self) -> impl Iterator<Item = &String> {
         self.show
             .iter()
             .flatten()
