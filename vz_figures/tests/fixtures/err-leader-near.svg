@@ -1,0 +1,7 @@
+<svg class="vz-svg" viewBox="0 0 320 120" width="320" height="120" role="img" aria-label="Two captions whose leaders meet at one part">
+  <rect x="130" y="70" width="40" height="20" class="thin"/>
+  <text x="120" y="40" text-anchor="middle" class="strong">left</text>
+  <text x="180" y="40" text-anchor="middle" class="strong">right</text>
+  <path d="M120 46 L147 70" class="thin"/>
+  <path d="M180 46 L153 70" class="thin"/>
+</svg>

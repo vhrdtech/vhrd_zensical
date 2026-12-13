@@ -6,4 +6,4 @@ shape at its true size and place. Labels sit just outside the board, measured wi
 on short straight leaders that never cross, or on the board beside a part that no leader under 64 px reaches; the
 renderer checks its own layout with `draw_check`.
 
-Layer `model`: depends on `vz_core`, `draw_check` and `libm`; no I/O.
+Layer `model`: depends on `vz_core`, `vz_figures` (the book's leader limits), `draw_check` and `libm`; no I/O.

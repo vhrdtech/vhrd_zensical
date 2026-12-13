@@ -1,0 +1,5 @@
+<svg class="vz-svg" viewBox="0 0 320 140" width="320" height="140" role="img" aria-label="A caption far above its part">
+  <rect x="150" y="110" width="20" height="10" class="thin"/>
+  <text x="160" y="20" text-anchor="middle" class="strong">far</text>
+  <path d="M160.5 26.5 V110" class="thin"/>
+</svg>

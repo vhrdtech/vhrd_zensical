@@ -1,6 +1,6 @@
 [package]
 name = "vz_figures"
-description = "Layout rules of a book's figures: overlapping text, text crossed by lines, items off the canvas, near-miss alignment, crowded boxes"
+description = "Layout rules of a book's figures: overlapping text, text crossed by lines, items off the canvas, near-miss alignment, crowded boxes, long or crowded leaders"
 version.workspace = true
 authors.workspace = true
 edition.workspace = true

@@ -1,0 +1,6 @@
+<svg class="vz-svg" viewBox="0 0 320 120" width="320" height="120" role="img" aria-label="A leader that grazes a part it does not name">
+  <rect x="150" y="80" width="20" height="10" class="thin"/>
+  <rect x="163" y="50" width="12" height="8" class="thin"/>
+  <text x="160" y="20" text-anchor="middle" class="strong">part</text>
+  <path d="M160 26 V80" class="thin"/>
+</svg>

@@ -164,3 +164,46 @@ fn a_figure_with_too_many_items_is_refused() {
         })
     );
 }
+
+#[test]
+fn a_long_line_is_a_leader_only_from_a_caption_to_a_shape() {
+    let part = "<rect x=\"150\" y=\"150\" width=\"20\" height=\"10\" class=\"thin\"/>\n";
+    let caption = "<text x=\"160\" y=\"20\" text-anchor=\"middle\">far</text>\n";
+    let leader = "<path d=\"M160.5 26 V150\" class=\"thin\"/>";
+    assert_eq!(
+        found(&format!("{part}{caption}{leader}")),
+        ["leader-long the leader of 'far': 124 px long, 64 px at most"]
+    );
+    // to empty space, or from a caption to a caption, as a dimension line runs: no leader
+    assert_eq!(found(&format!("{caption}{leader}")), Vec::<String>::new());
+    let other = "<text x=\"160\" y=\"164\" text-anchor=\"middle\">near</text>\n";
+    assert_eq!(
+        found(&format!("{other}{caption}{leader}")),
+        Vec::<String>::new()
+    );
+    // from a text inside a box, a node's: a connector, no leader
+    let node = "<rect x=\"130\" y=\"4\" width=\"60\" height=\"24\" class=\"thin\"/>\n";
+    assert_eq!(
+        found(&format!("{node}{part}{caption}{leader}")),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_leader_may_pass_the_pads_inside_the_part_it_ends_on() {
+    let header = concat!(
+        "<rect x=\"140\" y=\"60\" width=\"40\" height=\"12\" class=\"thin\"/>\n",
+        "<circle cx=\"150\" cy=\"66\" r=\"2\" class=\"ink\"/>\n",
+        "<circle cx=\"162\" cy=\"66\" r=\"2\" class=\"ink\"/>\n",
+        "<text x=\"160\" y=\"20\" text-anchor=\"middle\">header</text>\n",
+    );
+    assert_eq!(
+        found(&format!("{header}<path d=\"M160 26 V60\" class=\"thin\"/>")),
+        Vec::<String>::new()
+    );
+    let grazing = "<circle cx=\"165\" cy=\"40\" r=\"2\" class=\"ink\"/>\n<path d=\"M160 26 V60\" class=\"thin\"/>";
+    assert_eq!(
+        found(&format!("{header}{grazing}")),
+        ["leader-on-part the leader of 'header' / circle at 163,38: 3 px from it, 5 px at least"]
+    );
+}

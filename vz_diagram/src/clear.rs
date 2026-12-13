@@ -6,12 +6,12 @@ use crate::scene::{Kind, Thing};
 use crate::svg::led_box;
 use vz_core::board::diagram::Shape;
 
-/// How near, in px, a leader passes a part it does not name, where the layout can keep it farther
-pub(crate) const PART_CLEAR: f64 = 5.0;
-/// How near, in px, two leaders run, where the layout can keep them farther
-pub(crate) const LEADER_GAP: f64 = 8.0;
-/// The longest, in px, a leader may run: a longer one leaves its caption far from what it names
-pub(crate) const LEADER_MAX: f64 = 64.0;
+/// How near, in px, a leader passes a part it does not name, where the layout can keep it farther: the book's rule
+pub(crate) const PART_CLEAR: f64 = vz_figures::rules::PART_CLEAR_MIN;
+/// How near, in px, two leaders run, where the layout can keep them farther: the book's rule
+pub(crate) const LEADER_GAP: f64 = vz_figures::rules::LEADER_GAP_MIN;
+/// The longest, in px, a leader may run: the book's rule
+pub(crate) const LEADER_MAX: f64 = vz_figures::rules::LEADER_MAX;
 
 /// How long a leader is, in px
 pub(crate) fn leader_length(points: &[P]) -> f64 {

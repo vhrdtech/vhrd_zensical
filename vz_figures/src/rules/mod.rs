@@ -1,6 +1,9 @@
 //! The layout rules over one figure's geometry
 
+mod leaders;
 mod near_miss;
+
+pub use leaders::{LEADER_GAP_MIN, LEADER_MAX, LEADER_REACH_MAX, PART_CLEAR_MIN};
 
 use draw_check::{Axis, Pt, Rect, Shape, sweep};
 use std::collections::BTreeMap;
@@ -49,16 +52,25 @@ pub enum Rule {
     NearMiss,
     /// A text inside a box closer than [`CROWDED_GAP_MIN`] to its side, or [`CROWDED_STACK_MIN`] to its top or bottom
     Crowded,
+    /// A caption's leader longer than [`LEADER_MAX`]
+    LeaderLong,
+    /// Two leaders nearer than [`LEADER_GAP_MIN`] that do not cross
+    LeaderNear,
+    /// A leader over a part it does not end on, or nearer to it than [`PART_CLEAR_MIN`]
+    LeaderOnPart,
 }
 
 impl Rule {
     /// Every rule
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 8] = [
         Self::TextOverlap,
         Self::TextCrossing,
         Self::OffCanvas,
         Self::NearMiss,
         Self::Crowded,
+        Self::LeaderLong,
+        Self::LeaderNear,
+        Self::LeaderOnPart,
     ];
 
     /// Its name in findings and waivers
@@ -69,6 +81,9 @@ impl Rule {
             Self::OffCanvas => "off-canvas",
             Self::NearMiss => "near-miss",
             Self::Crowded => "crowded",
+            Self::LeaderLong => "leader-long",
+            Self::LeaderNear => "leader-near",
+            Self::LeaderOnPart => "leader-on-part",
         }
     }
 }
@@ -142,6 +157,7 @@ pub fn check(geometry: &Geometry) -> Result<Vec<Finding>, TooManyItems> {
     findings.extend(figure.off_canvas());
     findings.extend(near_miss::find(&figure));
     findings.extend(figure.crowded());
+    findings.extend(leaders::find(&figure));
     findings.sort_by_key(|f| (f.line(geometry), f.rule, f.items.clone()));
     Ok(findings)
 }

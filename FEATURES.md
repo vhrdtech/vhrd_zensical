@@ -38,6 +38,7 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `FRAME-9` off-canvas: `vz check` fails a figure with an item past its `viewBox`, a curve measured by its outline, not its control points.
 - ✅ `FRAME-10` near-miss: `vz check` fails two like items of a figure in one row or column whose anchors, baselines or edges are 1 to 4 px apart: neighbours within 120 px only, a plot's marks and lines left out.
 - ✅ `FRAME-11` crowded: `vz check` fails a text closer than 3 px to a side or 1 px to the top or bottom of the innermost box it sits in.
+- ✅ `FRAME-12` leaders: `vz check` fails a caption's leader (a straight or once-bent line from beside a caption in no box to a shape) longer than 64 px (`leader-long`), within 8 px of another without crossing (`leader-near`), or over or within 5 px of a part it does not end on (`leader-on-part`); `vz_diagram` lays out to the same limits.
 
 ## THEME - theme overrides
 

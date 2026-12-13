@@ -13,9 +13,7 @@ publish = false
 draw_check.workspace = true
 libm.workspace = true
 vz_core.workspace = true
+vz_figures.workspace = true
 
 [lints]
 workspace = true
-
-[dev-dependencies]
-vz_figures.workspace = true

@@ -24,6 +24,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - `vz check` fails a figure with an item past its `viewBox` (FRAME-9).
 - `vz check` fails like items of a figure 1 to 4 px off one row or column (FRAME-10).
 - `vz check` fails a text within 3 px of its box's side or 1 px of top or bottom (FRAME-11).
+- `vz check` fails a caption's leader over 64 px, near another leader, or over a part (FRAME-12).
 - `[figure_layout_waivers]` in `book_checks.toml` keeps a layout finding by its fingerprint; unused waivers fail (FRAME-7).
 
 ### Changed
