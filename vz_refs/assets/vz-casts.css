@@ -97,6 +97,10 @@
 .md-typeset figure.vz-cast .vz-cast-transcript > pre {
   margin: 0;
 }
+/* the theme centres a figure's content: a transcript's lines start at its left edge, as in a terminal */
+.md-typeset figure.vz-cast .vz-cast-transcript {
+  text-align: left;
+}
 .md-typeset figure.vz-cast figcaption {
   text-align: center;
 }

@@ -7,6 +7,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Fixed
 
 - A recording waits for the player's stylesheet, so after instant navigation its screen fits the figure (CAST-3).
+- A transcript's lines start at its left edge, no longer centred one by one (CAST-4).
 
 ## [0.12.0] - 2026-12-14
 

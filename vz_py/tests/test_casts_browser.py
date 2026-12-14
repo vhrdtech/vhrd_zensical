@@ -1,7 +1,8 @@
 """A transcript's and a recording's ANSI colours (CAST-2) on a built test book in a real browser: the transcript's
 `console` block and the player show green and bold in the page's code colours, one set for the light scheme and one
 for the dark, and a playing recording follows the reader's switch between them. A recording on a page that instant
-navigation loads plays styled by the player's stylesheet, its screen as wide as the figure (CAST-3). Without Chromium on PATH the tests skip and say so."""
+navigation loads plays styled by the player's stylesheet, its screen as wide as the figure (CAST-3). A transcript's
+lines start at its left edge (CAST-4). Without Chromium on PATH the tests skip and say so."""
 
 import functools
 import http.server
@@ -194,3 +195,30 @@ def test_a_recording_on_a_page_instant_navigation_loads_is_styled(instant_site, 
         " return [Math.round(p.width), Math.round(f.width)]; })()"
     term, figure = b.js(fit)
     assert 0.9 * figure <= term <= figure, f"the screen is {term} px wide in a figure of {figure} px"
+
+
+# the left edge of each line of the transcript's code, from the boxes its text is laid out in, by line
+LINE_STARTS = """(() => {
+  const range = document.createRange();
+  range.selectNodeContents(document.querySelector('.vz-cast-transcript code'));
+  const starts = new Map();
+  for (const box of range.getClientRects()) {
+    if (box.width === 0) continue;
+    const top = Math.round(box.top);
+    starts.set(top, Math.min(starts.get(top) ?? Infinity, Math.round(box.left)));
+  }
+  return JSON.stringify([...starts.values()]);
+})()"""
+
+
+def test_a_transcripts_lines_start_at_its_left_edge(site, tmp_path):
+    url, _ = site
+    b = Chromium(EXE, str(tmp_path / "calm"))
+    try:
+        # reduced motion keeps the transcript in view
+        b.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-motion", "value": "reduce"}])
+        b.open(url)
+        lefts = json.loads(b.js(LINE_STARTS))
+        assert len(lefts) == 2 and lefts[0] == lefts[1], f"the lines start at {lefts}"
+    finally:
+        b.close()
