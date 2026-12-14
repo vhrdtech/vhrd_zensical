@@ -4,6 +4,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-14
+
 ### Added
 
 - `vz check` fails a text closer than 3 px beside, or 1 px above or below, a shape (FRAME-13).
