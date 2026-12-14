@@ -207,3 +207,86 @@ fn a_leader_may_pass_the_pads_inside_the_part_it_ends_on() {
         ["leader-on-part the leader of 'header' / circle at 163,38: 3 px from it, 5 px at least"]
     );
 }
+
+#[test]
+fn a_text_beside_a_shape_keeps_three_px_and_one_above_or_below_it() {
+    let shape = "<rect x=\"100\" y=\"20\" width=\"60\" height=\"40\" class=\"thin\"/>\n";
+    let text = |x: f64, y: f64| format!("{shape}<text x=\"{x}\" y=\"{y}\">ab</text>");
+    assert_eq!(found(&text(84.0, 45.0)), Vec::<String>::new());
+    assert_eq!(
+        found(&text(86.0, 45.0)),
+        ["text-near-shape rect at 100,20 / 'ab': 1 px from the shape's edge, 3 px at least"]
+    );
+    assert_eq!(found(&text(110.0, 71.9)), Vec::<String>::new());
+    assert_eq!(
+        found(&text(110.0, 70.9)),
+        ["text-near-shape rect at 100,20 / 'ab': 0.5 px from the shape's edge, 1 px at least"]
+    );
+}
+
+#[test]
+fn a_text_in_a_slot_between_two_shapes_sits_centred_unless_set_to_a_column() {
+    // two nodes, each holding a text: shapes without one are marks, whose labels sit by them
+    let slot = concat!(
+        "<rect x=\"20\" y=\"20\" width=\"60\" height=\"40\" class=\"thin\"/>\n",
+        "<text x=\"50\" y=\"35\" text-anchor=\"middle\">L</text>\n",
+        "<rect x=\"120\" y=\"20\" width=\"60\" height=\"40\" class=\"thin\"/>\n",
+        "<text x=\"150\" y=\"35\" text-anchor=\"middle\">R</text>\n",
+    );
+    let text = |x: f64| format!("{slot}<text x=\"{x}\" y=\"45\">abcd</text>");
+    assert_eq!(found(&text(87.0)), Vec::<String>::new());
+    assert_eq!(
+        found(&text(84.0)),
+        ["off-centre 'abcd': 3 px left of the centre (4 px on its left, 10 px on its right)"]
+    );
+    let column = format!("{}\n<text x=\"84\" y=\"100\">efgh</text>", text(84.0));
+    assert_eq!(found(&column), Vec::<String>::new());
+}
+
+#[test]
+fn a_text_alone_in_its_box_sits_centred_unless_set_off_on_purpose() {
+    let text = |x: f64| {
+        format!(
+            "<rect x=\"20\" y=\"20\" width=\"100\" height=\"40\" class=\"thin\"/>\n<text x=\"{x}\" y=\"45\" text-anchor=\"middle\">abcd</text>"
+        )
+    };
+    assert_eq!(found(&text(70.0)), Vec::<String>::new());
+    assert_eq!(
+        found(&text(72.0)),
+        ["off-centre 'abcd': 2 px right of the centre (39 px on its left, 35 px on its right)"]
+    );
+    assert_eq!(found(&text(80.0)), Vec::<String>::new());
+}
+
+#[test]
+fn captions_of_parts_in_one_row_share_a_baseline() {
+    let row = |dy: f64| {
+        format!(
+            concat!(
+                "<rect x=\"20\" y=\"20\" width=\"40\" height=\"40\" class=\"thin\"/>\n",
+                "<text x=\"40\" y=\"45\" text-anchor=\"middle\">R1</text>\n",
+                "<rect x=\"120\" y=\"30\" width=\"40\" height=\"20\" class=\"thin\"/>\n",
+                "<text x=\"140\" y=\"45\" text-anchor=\"middle\">R2</text>\n",
+                "<text x=\"40\" y=\"75\" text-anchor=\"middle\">a</text>\n",
+                "<text x=\"140\" y=\"{y}\" text-anchor=\"middle\">b</text>",
+            ),
+            y = 75.0 + dy,
+        )
+    };
+    assert_eq!(found(&row(0.0)), Vec::<String>::new());
+    assert_eq!(
+        found(&row(-8.0)),
+        ["caption-row 'a' / 'b': captions of parts in one row, baselines 8 px apart (y 75 and 67)"]
+    );
+    // a near miss of two captions is the caption rule's alone
+    assert_eq!(
+        found(&row(2.0)),
+        ["caption-row 'a' / 'b': captions of parts in one row, baselines 2 px apart (y 75 and 77)"]
+    );
+    // a label under a wire names no part
+    let wire = format!(
+        "{}\n<path d=\"M60 40 H120\" class=\"line\"/>\n<text x=\"90\" y=\"52\" text-anchor=\"middle\">w</text>",
+        row(0.0)
+    );
+    assert_eq!(found(&wire), Vec::<String>::new());
+}

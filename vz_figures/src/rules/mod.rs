@@ -2,6 +2,7 @@
 
 mod leaders;
 mod near_miss;
+mod placement;
 
 pub use leaders::{LEADER_GAP_MIN, LEADER_MAX, LEADER_REACH_MAX, PART_CLEAR_MIN};
 
@@ -32,6 +33,12 @@ pub const NEAR_MISS_MAX: f64 = 4.0;
 pub const NEAR_MISS_WINDOW: f64 = 120.0;
 /// How close a text may sit beside a mark (a shape without a text) and take its place from it, in px
 pub const MARK_GAP_MAX: f64 = 8.0;
+/// The room a text keeps at least from the outline of a shape it is beside, in px
+pub const SHAPE_GAP_MIN: f64 = 3.0;
+/// How far off the centre of its room a text may sit, in px: less is no finding
+pub const CENTRE_OFF_MIN: f64 = 1.0;
+/// How far a caption sits from its part at most, in px: a text farther away names no part
+pub const CAPTION_GAP_MAX: f64 = 24.0;
 /// Characters of a text a finding quotes at most
 pub const QUOTE_CHARS_MAX: usize = 40;
 
@@ -52,6 +59,12 @@ pub enum Rule {
     NearMiss,
     /// A text inside a box closer than [`CROWDED_GAP_MIN`] to its side, or [`CROWDED_STACK_MIN`] to its top or bottom
     Crowded,
+    /// A text outside a shape closer than [`SHAPE_GAP_MIN`] to its outline
+    TextNearShape,
+    /// A text [`CENTRE_OFF_MIN`] or more off the centre of its box or of the slot it sits in
+    OffCentre,
+    /// Captions of parts in one row whose baselines differ by [`NEAR_MISS_MIN`] or more
+    CaptionRow,
     /// A caption's leader longer than [`LEADER_MAX`]
     LeaderLong,
     /// Two leaders nearer than [`LEADER_GAP_MIN`] that do not cross
@@ -62,12 +75,15 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 11] = [
         Self::TextOverlap,
         Self::TextCrossing,
         Self::OffCanvas,
         Self::NearMiss,
         Self::Crowded,
+        Self::TextNearShape,
+        Self::OffCentre,
+        Self::CaptionRow,
         Self::LeaderLong,
         Self::LeaderNear,
         Self::LeaderOnPart,
@@ -81,6 +97,9 @@ impl Rule {
             Self::OffCanvas => "off-canvas",
             Self::NearMiss => "near-miss",
             Self::Crowded => "crowded",
+            Self::TextNearShape => "text-near-shape",
+            Self::OffCentre => "off-centre",
+            Self::CaptionRow => "caption-row",
             Self::LeaderLong => "leader-long",
             Self::LeaderNear => "leader-near",
             Self::LeaderOnPart => "leader-on-part",
@@ -155,8 +174,16 @@ pub fn check(geometry: &Geometry) -> Result<Vec<Finding>, TooManyItems> {
     let mut findings = figure.text_overlap();
     findings.extend(figure.text_crossing());
     findings.extend(figure.off_canvas());
-    findings.extend(near_miss::find(&figure));
+    let rows = placement::caption_row(&figure);
+    findings.extend(
+        near_miss::find(&figure)
+            .into_iter()
+            .filter(|n| !rows.iter().any(|r| r.items == n.items)),
+    );
     findings.extend(figure.crowded());
+    findings.extend(placement::near_shape(&figure));
+    findings.extend(placement::off_centre(&figure));
+    findings.extend(rows);
     findings.extend(leaders::find(&figure));
     findings.sort_by_key(|f| (f.line(geometry), f.rule, f.items.clone()));
     Ok(findings)
@@ -441,6 +468,25 @@ impl<'g> Figure<'g> {
                     && inside(self.boxes[f], self.boxes[s])
                     && inside(self.boxes[f], self.boxes[t])
             })
+    }
+
+    /// Whether a text lies within [`MARK_GAP_MAX`] of a mark
+    pub(crate) fn follows_mark(&self, t: usize) -> bool {
+        let gap = milli(MARK_GAP_MAX);
+        let tb = self.boxes[t];
+        (0..self.boxes.len()).any(|m| self.is_mark(m) && tb.separation(self.boxes[m]) <= gap)
+    }
+
+    /// Whether two texts are set alike: one anchor, size, weight and font, in the same box or both in none
+    pub(crate) fn alike(&self, a: usize, b: usize) -> bool {
+        let (Some(ta), Some(tb)) = (&self.item(a).text, &self.item(b).text) else {
+            return false;
+        };
+        ta.anchor == tb.anchor
+            && milli(ta.font_px) == milli(tb.font_px)
+            && ta.bold == tb.bold
+            && ta.mono == tb.mono
+            && self.box_around(a) == self.box_around(b)
     }
 
     /// Whether an item is a mark: a filled shape that holds no text, a dot or bar of a plot

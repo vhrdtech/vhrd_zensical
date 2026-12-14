@@ -1,6 +1,6 @@
 //! Layout rules of a book's figures, beside the scheme rules of [`vz_core::figures`].
 //!
-//! [`check`] runs eight rules on the geometry of one figure ([`vz_core::svg_geometry`]), in px of its `viewBox`:
+//! [`check`] runs eleven rules on the geometry of one figure ([`vz_core::svg_geometry`]), in px of its `viewBox`:
 //!
 //! | Rule | Feature | Fails |
 //! |---|---|---|
@@ -9,6 +9,9 @@
 //! | `off-canvas` | FRAME-9 | an item reaches outside the `viewBox` |
 //! | `near-miss` | FRAME-10 | anchors, baselines, edges or centres of two items in one row or column [`rules::NEAR_MISS_MIN`] to [`rules::NEAR_MISS_MAX`] apart |
 //! | `crowded` | FRAME-11 | a text inside a box closer than [`rules::CROWDED_GAP_MIN`] to its side or [`rules::CROWDED_STACK_MIN`] to its top or bottom |
+//! | `text-near-shape` | FRAME-13 | a text outside a shape closer to its outline than [`rules::SHAPE_GAP_MIN`] side by side or [`rules::CROWDED_STACK_MIN`] above or below |
+//! | `off-centre` | FRAME-14 | a text [`rules::CENTRE_OFF_MIN`] or more off the centre of the box it sits alone in (up to [`rules::NEAR_MISS_MAX`]), or of the gap between two shapes it fills at least half of |
+//! | `caption-row` | FRAME-15 | captions of parts in one row whose baselines differ by [`rules::NEAR_MISS_MIN`] to under [`rules::CAPTION_GAP_MAX`]; their near miss is this rule's alone |
 //! | `leader-long` | FRAME-12 | a caption's leader longer than [`rules::LEADER_MAX`] |
 //! | `leader-near` | FRAME-12 | two leaders nearer than [`rules::LEADER_GAP_MIN`] that do not cross |
 //! | `leader-on-part` | FRAME-12 | a leader over a part it does not end on, or nearer to it than [`rules::PART_CLEAR_MIN`] |

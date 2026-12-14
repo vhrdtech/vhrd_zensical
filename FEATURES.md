@@ -39,6 +39,9 @@ Status: ✅ done · 🚧 in progress · 📋 planned · 🐛 bug. Ids are stable
 - ✅ `FRAME-10` near-miss: `vz check` fails two like items of a figure in one row or column whose anchors, baselines or edges are 1 to 4 px apart: neighbours within 120 px only, a plot's marks and lines left out.
 - ✅ `FRAME-11` crowded: `vz check` fails a text closer than 3 px to a side or 1 px to the top or bottom of the innermost box it sits in.
 - ✅ `FRAME-12` leaders: `vz check` fails a caption's leader (a straight or once-bent line from beside a caption in no box to a shape) longer than 64 px (`leader-long`), within 8 px of another without crossing (`leader-near`), or over or within 5 px of a part it does not end on (`leader-on-part`); `vz_diagram` lays out to the same limits.
+- ✅ `FRAME-13` text-near-shape: `vz check` fails a text outside a shape closer than 3 px to its outline side by side, or 1 px above or below; lines and the box a text sits in are left to other rules.
+- ✅ `FRAME-14` off-centre: `vz check` fails a text 1 px or more off centre: middle-anchored alone in a box of texts (up to 4 px), or in no box filling at least half the gap between two boxes or circles, unless its anchor lines up with an alike text's.
+- ✅ `FRAME-15` caption-row: `vz check` fails captions (texts at most 24 px straight above or below a part, not a level wire or an arc) of parts in one row, set alike, whose baselines differ by 1 to under 24 px; their near miss is this rule's alone.
 
 ## THEME - theme overrides
 
