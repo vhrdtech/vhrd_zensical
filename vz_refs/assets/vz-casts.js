@@ -37,14 +37,22 @@
   }
 
   // The player's stylesheet in the page's head, added when it is not there: on the first recording, and on each
-  // page instant navigation loads, whose head no longer holds it. Without it the player draws only its cursor.
+  // page instant navigation loads, whose head no longer holds it. Without it the player draws only its cursor. The
+  // promise settles once the stylesheet has loaded: a player started before measures its cells unstyled, and its
+  // screen does not fit the figure.
   function stylesheet() {
-    if (document.querySelector("link[" + STYLE_MARK + "]")) return;
-    var link = document.createElement("link");
+    var link = document.querySelector("link[" + STYLE_MARK + "]");
+    if (link) return link.vzLoaded;
+    link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = new URL(PLAYER_CSS, here).href;
     link.setAttribute(STYLE_MARK, "");
+    link.vzLoaded = new Promise(function (resolve, reject) {
+      link.onload = resolve;
+      link.onerror = reject;
+    });
     document.head.appendChild(link);
+    return link.vzLoaded;
   }
 
   // The player's global, loading its script the first time
@@ -86,9 +94,9 @@
   }
 
   function play(figure) {
-    stylesheet();
-    player().then(
-      function (ap) {
+    Promise.all([player(), stylesheet()]).then(
+      function (loaded) {
+        var ap = loaded[0];
         if (figure.querySelector(".vz-cast-player")) return;
         mount(ap, figure, 0);
         var transcript = figure.querySelector(".vz-cast-transcript");
@@ -97,7 +105,7 @@
         watchScheme();
       },
       function () {
-        // the player did not load: the transcript stays
+        // the player or its stylesheet did not load: the transcript stays
       }
     );
   }

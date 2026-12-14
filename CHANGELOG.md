@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Fixed
+
+- A recording waits for the player's stylesheet, so after instant navigation its screen fits the figure (CAST-3).
+
 ## [0.12.0] - 2026-12-14
 
 ### Added

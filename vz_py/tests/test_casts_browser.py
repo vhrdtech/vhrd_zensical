@@ -1,7 +1,7 @@
 """A transcript's and a recording's ANSI colours (CAST-2) on a built test book in a real browser: the transcript's
 `console` block and the player show green and bold in the page's code colours, one set for the light scheme and one
 for the dark, and a playing recording follows the reader's switch between them. A recording on a page that instant
-navigation loads plays styled by the player's stylesheet (CAST-3). Without Chromium on PATH the tests skip and say so."""
+navigation loads plays styled by the player's stylesheet, its screen as wide as the figure (CAST-3). Without Chromium on PATH the tests skip and say so."""
 
 import functools
 import http.server
@@ -187,3 +187,10 @@ def test_a_recording_on_a_page_instant_navigation_loads_is_styled(instant_site, 
     # the stylesheet makes the player's wrapper a flex box; unstyled, it is a plain block and only the cursor shows
     assert b.js("document.querySelectorAll('link[href$=\"vz-asciinema-player.css\"]').length") == 1
     assert b.js("getComputedStyle(document.querySelector('.vz-cast-live .ap-wrapper')).display") == "flex"
+    # started only once the stylesheet has loaded, the player measures its cells styled and its screen fits the figure
+    b.wait("(document.querySelector('.vz-cast-live .ap-term') || {}).textContent?.includes('ok')", "the recording")
+    fit = "(() => { const f = document.querySelector('figure.vz-cast-live').getBoundingClientRect();" \
+        " const p = document.querySelector('.vz-cast-live .ap-term').getBoundingClientRect();" \
+        " return [Math.round(p.width), Math.round(f.width)]; })()"
+    term, figure = b.js(fit)
+    assert 0.9 * figure <= term <= figure, f"the screen is {term} px wide in a figure of {figure} px"

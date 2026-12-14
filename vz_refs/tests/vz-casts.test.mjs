@@ -103,8 +103,16 @@ function page({ href = "https://x.test/book/power/", casts = 1, font = ' "Roboto
     options: () => observerOptions,
     // the figures come into view (or leave it)
     see: (els = figures, isIntersecting = true) => observerFn(els.map((target) => ({ target, isIntersecting }))),
-    // the player's script finishes loading, or fails
-    loadPlayer: async (ok = true) => {
+    // the player's stylesheet in the head finishes loading, or fails
+    loadStyle: async (ok = true) => {
+      const link = head.children.find((c) => c.tagName === "LINK");
+      if (ok) link.onload();
+      else link.onerror(new Error("404"));
+      await new Promise((r) => setTimeout(r, 0));
+    },
+    // the player's script finishes loading, or fails; `style`: its stylesheet loads too
+    loadPlayer: async (ok = true, style = true) => {
+      if (style) head.children.filter((c) => c.tagName === "LINK").forEach((link) => link.onload());
       const script = body.children.find((c) => c.tagName === "SCRIPT");
       if (ok) {
         window.AsciinemaPlayer = {
@@ -195,6 +203,26 @@ test("a player that fails to load keeps the transcript", async () => {
   assert.equal(p.figures[0].transcript.hidden, false);
 });
 
+test("a player starts only once its stylesheet has loaded", async () => {
+  const p = page();
+  p.see();
+  await p.loadPlayer(true, false);
+  assert.equal(p.created.length, 0, "unstyled, the player would measure its cells wrong");
+  assert.equal(p.figures[0].transcript.hidden, false);
+  await p.loadStyle();
+  assert.equal(p.created.length, 1);
+  assert.equal(p.figures[0].transcript.hidden, true);
+});
+
+test("a stylesheet that fails to load keeps the transcript", async () => {
+  const p = page();
+  p.see();
+  await p.loadPlayer(true, false);
+  await p.loadStyle(false);
+  assert.equal(p.created.length, 0);
+  assert.equal(p.figures[0].transcript.hidden, false);
+});
+
 test("the script finds itself by its tag when the browser names no current script", () => {
   const p = page({ currentScript: false });
   p.see();
@@ -225,6 +253,8 @@ test("a recording on a page instant navigation loads adds the player's styleshee
   assert.equal(p.head.children.length, 0, "the swapped head holds no stylesheet");
   p.see(next);
   await new Promise((r) => setTimeout(r, 0));
+  assert.equal(p.created.length, 1, "the next page's players wait for the stylesheet");
+  await p.loadStyle();
   assert.equal(p.created.length, 3);
   assert.equal(p.head.children.length, 1, "one stylesheet for both recordings");
   assert.equal(p.head.children[0].href, "https://x.test/book/stylesheets/vz-asciinema-player.css");
