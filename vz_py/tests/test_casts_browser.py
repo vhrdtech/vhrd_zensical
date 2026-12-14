@@ -1,7 +1,7 @@
 """A transcript's and a recording's ANSI colours (CAST-2) on a built test book in a real browser: the transcript's
 `console` block and the player show green and bold in the page's code colours, one set for the light scheme and one
-for the dark, and a playing recording follows the reader's switch between them. Without Chromium on PATH the tests
-skip and say so."""
+for the dark, and a playing recording follows the reader's switch between them. A recording on a page that instant
+navigation loads plays styled by the player's stylesheet (CAST-3). Without Chromium on PATH the tests skip and say so."""
 
 import functools
 import http.server
@@ -138,3 +138,52 @@ def test_transcript_and_player_show_the_colours_in_both_schemes(site, browser):
             f"the recording's green in the {name} scheme",
         )
         assert json.loads(style(b, ".vz-cast-player", "rail"))[1] is True, name
+
+
+# Two pages with a recording each; the first links to the second, which instant navigation loads
+INSTANT_PAGES = {
+    "index.md": PAGE + "\n[Rails](rails.md)\n",
+    "rails.md": PAGE.replace("# Power", "# Rails"),
+}
+
+
+@pytest.fixture(scope="module")
+def instant_site(tmp_path_factory):
+    root = tmp_path_factory.mktemp("instant")
+    (root / "docs" / "casts").mkdir(parents=True)
+    for name, text in INSTANT_PAGES.items():
+        (root / "docs" / name).write_text(text)
+    (root / "docs" / "casts" / "w.txt").write_text(TRANSCRIPT)
+    (root / "docs" / "casts" / "w.cast").write_text(RECORDING + "\n")
+    # instant navigation takes only links within the site's own URL, so the server's port is known before the build
+    handler = functools.partial(QuietHandler, directory=str(root / "site"))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    book = BOOK.replace('nav = ["index.md"]', f'nav = ["index.md", "rails.md"]\nsite_url = "{url}"')
+    book = book.replace("[[project.theme.palette]]", '[project.theme]\nfeatures = ["navigation.instant"]\n\n[[project.theme.palette]]', 1)
+    (root / "zensical.toml").write_text(book)
+    assets = vz_bin(root, "assets")
+    assert assets.returncode == 0, assets.stdout + assets.stderr
+    run = build(root)
+    assert run.returncode == 0, run.stdout + run.stderr
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield url
+    server.shutdown()
+
+
+def test_a_recording_on_a_page_instant_navigation_loads_is_styled(instant_site, browser):
+    b = browser
+    b.open(instant_site)
+    # the player sizes itself once its recording has loaded: the link moves until then, so the click waits for it
+    b.wait(
+        "(document.querySelector('.vz-cast-live .ap-term') || {}).textContent?.includes('ok')",
+        "the first page's player showing its recording",
+    )
+    b.click('.md-content a[href$="rails/"]')
+    b.wait(f"location.href === {json.dumps(instant_site + 'rails/')}", "the second page")
+    b.wait("document.querySelector('h1') && document.querySelector('h1').textContent === 'Rails'", "its content")
+    b.js("document.querySelector('figure.vz-cast').scrollIntoView({block: 'center'})")
+    b.wait("!!document.querySelector('.vz-cast-live .ap-wrapper')", "the second page's player")
+    # the stylesheet makes the player's wrapper a flex box; unstyled, it is a plain block and only the cursor shows
+    assert b.js("document.querySelectorAll('link[href$=\"vz-asciinema-player.css\"]').length") == 1
+    assert b.js("getComputedStyle(document.querySelector('.vz-cast-live .ap-wrapper')).display") == "flex"

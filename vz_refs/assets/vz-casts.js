@@ -4,14 +4,17 @@
 // reduced motion, the script loads the self-hosted asciinema-player beside it (vz-asciinema-player.js and .css,
 // loaded once per page) and swaps the player in for the transcript: autoplaying, looping, idle time cut to 2 s.
 // A narrow screen, reduced motion, no JavaScript or a player that fails to load keep the transcript. Pages that
-// instant navigation loads later are scanned too. The player reads its colours from the page's scheme once, when it
-// starts: when the reader switches between light and dark, each playing recording starts again where it was, in the
-// new scheme's colours.
+// instant navigation loads later are scanned too; instant navigation swaps the head the player's stylesheet was added
+// to, so each recording that starts adds it again where it is gone. The player reads its colours from the page's
+// scheme once, when it starts: when the reader switches between light and dark, each playing recording starts again
+// where it was, in the new scheme's colours.
 (function () {
   var WIDE = "(min-width: 40rem)";
   var CALM = "(prefers-reduced-motion: reduce)";
   var PLAYER = "vz-asciinema-player.js";
   var PLAYER_CSS = "../stylesheets/vz-asciinema-player.css";
+  // The attribute that marks the player's stylesheet link this script adds
+  var STYLE_MARK = "data-vz-cast-style";
   var OPTIONS = { theme: "vz", fit: "width", autoPlay: true, loop: true, idleTimeLimit: 2 };
   // The player measures its cells with the font it is given, and it reads that font outside .vz-cast, where the
   // page's code font is not set: left alone it measures one font and draws another, and a wide line is clipped.
@@ -33,15 +36,22 @@
     return typeof window.matchMedia === "function" && window.matchMedia(query).matches;
   }
 
-  // The player's global, loading its script and stylesheet the first time
+  // The player's stylesheet in the page's head, added when it is not there: on the first recording, and on each
+  // page instant navigation loads, whose head no longer holds it. Without it the player draws only its cursor.
+  function stylesheet() {
+    if (document.querySelector("link[" + STYLE_MARK + "]")) return;
+    var link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = new URL(PLAYER_CSS, here).href;
+    link.setAttribute(STYLE_MARK, "");
+    document.head.appendChild(link);
+  }
+
+  // The player's global, loading its script the first time
   function player() {
     if (loading) return loading;
     loading = new Promise(function (resolve, reject) {
       if (window.AsciinemaPlayer) return resolve(window.AsciinemaPlayer);
-      var link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = new URL(PLAYER_CSS, here).href;
-      document.head.appendChild(link);
       var script = document.createElement("script");
       script.src = new URL(PLAYER, here).href;
       script.onload = function () {
@@ -76,6 +86,7 @@
   }
 
   function play(figure) {
+    stylesheet();
     player().then(
       function (ap) {
         if (figure.querySelector(".vz-cast-player")) return;

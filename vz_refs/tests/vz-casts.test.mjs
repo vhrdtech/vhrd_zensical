@@ -84,7 +84,11 @@ function page({ href = "https://x.test/book/power/", casts = 1, font = ' "Roboto
     head,
     body,
     createElement: (tag) => element(tag),
-    querySelector: (sel) => (sel === 'script[src*="vz-casts.js"]' ? { src: SRC } : null),
+    querySelector: (sel) => {
+      if (sel === 'script[src*="vz-casts.js"]') return { src: SRC };
+      if (sel === "link[data-vz-cast-style]") return head.children.find((c) => c.getAttribute("data-vz-cast-style") !== null) ?? null;
+      return null;
+    },
     querySelectorAll: (sel) => {
       if (sel === "figure.vz-cast[data-vz-cast]") return figures;
       if (sel === "figure.vz-cast-live") return figures.filter((f) => f.classList.contains("vz-cast-live"));
@@ -115,7 +119,8 @@ function page({ href = "https://x.test/book/power/", casts = 1, font = ' "Roboto
       }
       await new Promise((r) => setTimeout(r, 0));
     },
-    navigate: (more) => { figures.push(...more); subscriber(); },
+    // instant navigation loads a page with `more` figures; it swaps the head, which drops what the script added there
+    navigate: (more) => { head.children.length = 0; figures.push(...more); subscriber(); },
     // the reader switches between light and dark
     switchScheme: async () => {
       mutationFn([{ type: "attributes", attributeName: "data-md-color-scheme" }]);
@@ -207,6 +212,23 @@ test("instant navigation's next page is scanned, and a figure already seen is no
   p.see();
   await p.loadPlayer();
   assert.equal(p.created.length, 2);
+});
+
+test("a recording on a page instant navigation loads adds the player's stylesheet again, once", async () => {
+  const p = page({ instant: true });
+  p.see();
+  await p.loadPlayer();
+  assert.equal(p.head.children.length, 1);
+  const next = [element("figure", { "data-vz-cast": "a.cast" }), element("figure", { "data-vz-cast": "b.cast" })];
+  for (const f of next) f.transcript = element("div");
+  p.navigate(next);
+  assert.equal(p.head.children.length, 0, "the swapped head holds no stylesheet");
+  p.see(next);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(p.created.length, 3);
+  assert.equal(p.head.children.length, 1, "one stylesheet for both recordings");
+  assert.equal(p.head.children[0].href, "https://x.test/book/stylesheets/vz-asciinema-player.css");
+  assert.equal(p.body.children.filter((c) => c.tagName === "SCRIPT").length, 1, "the player's script loads once");
 });
 
 test("a page without a code font variable leaves the player's own font", async () => {

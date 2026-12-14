@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Fixed
+
+- A recording on a page reached by instant navigation plays styled, not as a lone cursor (CAST-3).
+
 ## [0.11.0] - 2026-12-13
 
 ### Added
