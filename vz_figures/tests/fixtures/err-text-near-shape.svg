@@ -1,0 +1,5 @@
+<svg class="vz-svg" viewBox="0 0 320 120" width="320" height="120" role="img" aria-label="A label beside a node, 1 px from its edge">
+  <rect x="120" y="20" width="100" height="40" rx="4" class="thin"/>
+  <text x="170" y="45" text-anchor="middle">node</text>
+  <text x="119" y="45" text-anchor="end" class="soft small">tight</text>
+</svg>

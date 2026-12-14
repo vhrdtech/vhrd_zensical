@@ -13,8 +13,13 @@ fn fixture(name: &str) -> PathBuf {
 
 /// The findings of a fixture, measured in the book's default font: rule, names and detail
 fn found(name: &str) -> Vec<(Rule, String)> {
+    found_in(name, None)
+}
+
+/// The findings of a fixture, measured in a book's `font`: rule, names and detail
+fn found_in(name: &str, font: Option<&str>) -> Vec<(Rule, String)> {
     let text = std::fs::read_to_string(fixture(name)).expect("a fixture is readable text");
-    let geometry = svg_geometry::read(&text, &BookFont::new(None)).expect("a fixture reads");
+    let geometry = svg_geometry::read(&text, &BookFont::new(font)).expect("a fixture reads");
     assert_eq!(geometry.unmeasured, [], "{name}: every element is measured");
     check(&geometry)
         .expect("a fixture has few items")
@@ -55,4 +60,20 @@ fn every_fixture_is_a_rule_or_the_clean_one() {
     want.push("ok.svg".to_owned());
     want.sort();
     assert_eq!(names, want);
+}
+
+#[test]
+fn the_first_hour_figure_of_a_book_shows_its_label_faults() {
+    let got: Vec<String> = found_in("cases/first_hour_setup.svg", Some("IBM Plex Sans"))
+        .into_iter()
+        .map(|(_, line)| line)
+        .collect();
+    assert_eq!(
+        got,
+        [
+            "text-near-shape rect at 190,30 / 'VBUS': 1 px from the shape's edge, 3 px at least",
+            "off-centre 'VBUS': 9.5 px right of the centre (20 px on its left, 1 px on its right)",
+            "caption-row 'switch' / 'meter': captions of parts in one row, baselines 8 px apart (y 112 and 120)",
+        ]
+    );
 }

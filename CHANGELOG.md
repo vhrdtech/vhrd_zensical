@@ -4,6 +4,12 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- `vz check` fails a text closer than 3 px beside, or 1 px above or below, a shape (FRAME-13).
+- `vz check` fails a label off the centre of its box or of the gap between two shapes (FRAME-14).
+- `vz check` fails captions of parts in one row whose baselines differ (FRAME-15).
+
 ## [0.11.0] - 2026-12-13
 
 ### Added

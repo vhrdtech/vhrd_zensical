@@ -24,8 +24,7 @@
 //! lines are less than [`NEAR_MISS_MIN`] apart: the eye cannot tell them.
 
 use super::{
-    Figure, Finding, MARK_GAP_MAX, NEAR_MISS_MAX, NEAR_MISS_MIN, NEAR_MISS_WINDOW, Rule, STEP,
-    inside, milli,
+    Figure, Finding, NEAR_MISS_MAX, NEAR_MISS_MIN, NEAR_MISS_WINDOW, Rule, STEP, inside, milli,
 };
 use draw_check::{Axis, Mark, Pt, Rect, sweep};
 use vz_core::svg_geometry::{Anchor, Shape};
@@ -73,7 +72,7 @@ fn liners(figure: &Figure<'_>, axis: Axis) -> Vec<Liner> {
     for (i, item) in figure.geometry.items.iter().enumerate() {
         let b = item.bounds;
         let (class, frame, lines) = match (&item.text, item.shape) {
-            (Some(_), _) if follows_mark(figure, i) => continue,
+            (Some(_), _) if figure.follows_mark(i) => continue,
             (Some(text), _) => {
                 let kind = match text.anchor {
                     Anchor::Start => 0,
@@ -122,13 +121,6 @@ fn liners(figure: &Figure<'_>, axis: Axis) -> Vec<Liner> {
 /// Whether one box holds the other, edges included
 fn holds(a: Rect, b: Rect) -> bool {
     inside(a, b) || inside(b, a)
-}
-
-/// Whether a text lies within [`MARK_GAP_MAX`] of a mark
-fn follows_mark(figure: &Figure<'_>, t: usize) -> bool {
-    let gap = milli(MARK_GAP_MAX);
-    let tb = figure.boxes[t];
-    (0..figure.boxes.len()).any(|m| figure.is_mark(m) && tb.separation(figure.boxes[m]) <= gap)
 }
 
 /// Whether an item other than a line lies between two items of one row or column
