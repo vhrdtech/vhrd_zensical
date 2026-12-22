@@ -10,11 +10,14 @@ import os
 import queue
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 
 # how long a wait for the page's state lasts before the test fails
 WAIT_S_MAX = 15.0
+# how long the browser may take to start: the first start on a fresh CI runner reads all of Chrome from a cold disk
+START_S_MAX = 60.0
 
 
 def find() -> str | None:
@@ -42,6 +45,7 @@ class Chromium:
             os.dup2(high_r, 3)
             os.dup2(high_w, 4)
 
+        self._log = tempfile.TemporaryFile()
         self.proc = subprocess.Popen(
             [
                 exe,
@@ -57,7 +61,7 @@ class Chromium:
             ],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=self._log,
             close_fds=False,
             preexec_fn=pipes,
         )
@@ -70,7 +74,15 @@ class Chromium:
         self._lock = threading.Lock()
         self.events: queue.Queue = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()
-        targets = self.send("Target.getTargets")["targetInfos"]
+        try:
+            targets = self.send("Target.getTargets", wait_s=START_S_MAX)["targetInfos"]
+        except (RuntimeError, OSError) as e:
+            code = self.proc.poll()
+            self.proc.kill()
+            self.proc.wait()
+            self._log.seek(0)
+            said = self._log.read().decode(errors="replace")[-2000:]
+            raise RuntimeError(f"the browser did not start (exit code {code}): {e}\n{said}") from e
         page = next(t for t in targets if t["type"] == "page")
         self.session = self.send("Target.attachToTarget", targetId=page["targetId"], flatten=True)["sessionId"]
         for domain in ("Page", "Runtime"):
@@ -94,7 +106,7 @@ class Chromium:
                 else:
                     self.events.put(msg)
 
-    def send(self, method: str, session: str | None = None, **params):
+    def send(self, method: str, session: str | None = None, wait_s: float = WAIT_S_MAX, **params):
         """One command and its result; a protocol error raises"""
         with self._lock:
             self._next += 1
@@ -105,7 +117,7 @@ class Chromium:
             msg["sessionId"] = session
         self._out.write(json.dumps(msg).encode() + b"\0")
         try:
-            reply = replies.get(timeout=WAIT_S_MAX)
+            reply = replies.get(timeout=wait_s)
         except queue.Empty:
             reply = None
         finally:
