@@ -1,22 +1,23 @@
 name: CI
 
-# The repo's own checks, as on a developer's PC: `just lint` (fmt, clippy, docs, spl), `just test` (nextest,
-# doctests, pytest through uv, the cards' script under the runner's node) and `just package-check` (the package
-# installed from git as a book does).
+# The standard workflow, the same in every repository: `lint` runs `just lint`, `test` runs `just test`, so a PC and
+# CI run the same recipe. The toolchain is rust-toolchain.toml's; tools are prebuilt binaries at the versions named
+# here, the tools of the lints at the versions spl is tested with. Jobs beyond these two have their own names below
+# them: the tests against the oldest markdown, and the package installed from git as a book does.
 
 on:
+  push:
+    branches: [main, next]
+  pull_request:
   merge_group:
   workflow_dispatch:
-  pull_request:
-  push:
-    branches: [main]
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_name != github.event.repository.default_branch }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -25,49 +26,65 @@ jobs:
   lint:
     name: just lint
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - uses: taiki-e/install-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          tool: just,cargo-binstall
-      # spl, spirit_level's CLI, at 0.8.0; `spl tools needed` lists the tools its lints run
-      - run: cargo install --locked --git https://github.com/romixlab/spirit_level --tag v0.8.0 spirit_level_cli
+          # the commit lints read the history back to main
+          fetch-depth: 0
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: just@1.59.0,cargo-binstall@1.31.0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: spl
+        with:
+          path: ~/.cargo/bin/spl
+          key: spl-v0.20.0-${{ runner.os }}-${{ runner.arch }}
+      - if: steps.spl.outputs.cache-hit != 'true'
+        run: cargo install --locked --git https://github.com/romixlab/spirit_level --tag v0.20.0 spirit_level_cli
+        env:
+          CARGO_BUILD_WARNINGS: warn
       - run: spl tools needed --spec --missing | xargs -r cargo binstall -y
       - run: just lint
 
   test:
     name: just test
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - uses: taiki-e/install-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
-          tool: just,cargo-nextest
-      - uses: astral-sh/setup-uv@v10.2.0
+          tool: just@1.59.0,cargo-nextest@0.9.151
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      # Ubuntu's AppArmor denies Chromium the user namespaces its sandbox is made of: the page tests' browser exits
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: just test
 
-  test-oldest-markdown:
+  test-py-oldest-markdown:
     name: just test-py-oldest-markdown
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - uses: taiki-e/install-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
-          tool: just
-      - uses: astral-sh/setup-uv@v10.2.0
+          tool: just@1.59.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
       - run: just test-py-oldest-markdown
 
-  package:
+  package-check:
     name: just package-check
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - uses: taiki-e/install-action@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
-          tool: just
-      - uses: astral-sh/setup-uv@v10.2.0
+          tool: just@1.59.0
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
       - run: just package-check
